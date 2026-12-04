@@ -1,0 +1,19 @@
+# Konfigurasi lokal & kredensial sensitif
+app/config/config.local.php
+.env
+.env.*
+
+# Backup database & log
+KASUR_Backup_*.sql
+backups/
+*.log
+error_log
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
