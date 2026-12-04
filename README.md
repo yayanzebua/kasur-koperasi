@@ -18,9 +18,10 @@ Aplikasi web manajemen koperasi simpan pinjam modern berbasis **PHP Custom MVC**
 
 <p>
   <a href="#-tentang-sistem">Tentang</a> •
+  <a href="#-preview-tampilan">Preview Tampilan</a> •
+  <a href="#-akun-demo">Akun Demo</a> •
   <a href="#-fitur-unggulan">Fitur Unggulan</a> •
   <a href="#-keamanan-sistem">Keamanan</a> •
-  <a href="#-arsitektur--tech-stack">Tech Stack</a> •
   <a href="#-instalasi-lokal">Instalasi</a> •
   <a href="#-deploy-ke-hosting">Deploy Hosting</a>
 </p>
@@ -32,6 +33,57 @@ Aplikasi web manajemen koperasi simpan pinjam modern berbasis **PHP Custom MVC**
 ## 📌 Tentang Sistem
 
 **KASUR** dibangun untuk mendigitalisasi operasional koperasi simpan pinjam secara menyeluruh tanpa ketergantungan framework berat maupun Composer. Sistem memisahkan secara tegas **Portal Anggota** dan **Portal Pengurus (Admin)**, lengkap dengan pencatatan mutasi otomatis, simulasi angsuran, ekspor laporan Excel (`.xlsx`) native bergambar kop surat, cetak Rekening Koran PDF, serta **Audit Trail** untuk setiap tindakan administratif.
+
+---
+
+## 📸 Preview Tampilan
+
+### 🔐 Halaman Otentikasi (Login Anggota & Pengurus)
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/login-anggota.png" alt="Login Anggota KASUR" />
+      <br /><sub><b>Portal Login Anggota</b> — Tema Teal + Animasi Interaktif</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/login-admin.png" alt="Login Pengurus KASUR" />
+      <br /><sub><b>Portal Login Pengurus (Admin)</b> — Tema Emerald</sub>
+    </td>
+  </tr>
+</table>
+
+### 📊 Dashboard Pengurus & Portal Anggota
+<p align="center">
+  <img src="docs/screenshots/admin-dashboard.png" alt="Dashboard Admin KASUR" width="100%" />
+  <br /><sub><b>Dashboard Pengurus (Admin)</b> — KPI Real-Time, Grafik Arus Kas 6 Bulan, Aktivitas Terbaru & Aksi Cepat</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="72%" valign="top">
+      <img src="docs/screenshots/member-dashboard.png" alt="Dashboard Anggota Desktop" />
+      <br /><sub><b>Dashboard Anggota (Desktop)</b> — Ringkasan Simpanan, Tagihan & Mutasi</sub>
+    </td>
+    <td align="center" width="28%" valign="top">
+      <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard Anggota Mobile" />
+      <br /><sub><b>Tampilan Mobile (390px)</b> — Responsif & Nyaman</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🧪 Akun Demo
+
+Setelah mengimpor [`database/kasur-db.sql`](database/kasur-db.sql), Anda dapat langsung mencoba seluruh fitur sistem menggunakan akun demo berikut:
+
+| Peran | URL Akses | Username / No. Anggota | Password / PIN | Keterangan |
+| :--- | :--- | :--- | :--- | :--- |
+| **Admin / Pengurus** | `/auth/adminLogin` | `kasuradmin2026` | `kasur2026` | Akses penuh manajemen anggota, kasir, persetujuan pinjaman, laporan, backup SQL & pengaturan AD/ART. |
+| **Anggota (Nasabah)** | `/auth/index` | `20261204001` *(atau NIK `3201000000000001`)* | `123456` | Sudah memiliki data awal Simpanan Pokok, Wajib, Sukarela, mutasi, serta notifikasi demo. |
+
+> [!WARNING]
+> **Keamanan Produksi:** Jika Anda meng-hosting aplikasi ini untuk penggunaan nyata, **segera ganti password admin default** melalui menu **Profil Admin -> Keamanan Akun** dan hapus akun demo anggota bila tidak diperlukan.
 
 ---
 
@@ -173,12 +225,6 @@ kasur/
    - Login ke `/auth/adminLogin` menggunakan akun seed awal (`kasuradmin2026` / `kasur2026`).
    - Buka menu **Profil Admin** lalu **segera ganti password default** dengan password yang kuat.
    - Pastikan sertifikat **SSL / HTTPS** aktif pada domain Anda.
-
----
-
-## 📸 Preview Tampilan
-
-> Tips: Letakkan tangkapan layar aplikasi Anda ke folder `docs/screenshots/` (misalnya `login.png`, `admin-dashboard.png`, `member-mobile.png`) lalu sematkan di bagian ini agar tampilan repository GitHub semakin menarik bagi pengunjung.
 
 ---
 

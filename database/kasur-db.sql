@@ -114,6 +114,37 @@ INSERT IGNORE INTO `pengaturan` (`kunci`, `nilai`, `keterangan`) VALUES
 ('simpanan_pokok', '100000', 'Nominal Simpanan Pokok sesuai AD/ART');
 
 -- Seed akun admin awal (Segera ubah password melalui menu Profil Admin setelah login pertama!)
--- Default login awal: Username = kasuradmin2026 | Password = kasur2026
+-- Default login Demo Admin: Username = kasuradmin2026 | Password = kasur2026
 INSERT IGNORE INTO `users` (`no_anggota`, `nik`, `pin`, `nama`, `saldo_pokok`, `role`) VALUES
 (NULL, 'kasuradmin2026', '$2y$10$fATtrvGCnzNFNR9ywwx9u.2z6XyGg.3rzpEww9FX4V9qvFvCCf1Ra', 'Administrator', 0.00, 'admin');
+
+-- Seed akun demo anggota untuk pengujian / preview
+-- Default login Demo Anggota: No. Anggota = 20261204001 (atau NIK 3201000000000001) | PIN = 123456
+INSERT IGNORE INTO `users` (`no_anggota`, `nik`, `pin`, `nama`, `saldo_pokok`, `role`) VALUES
+('20261204001', '3201000000000001', '$2y$10$bTTxLb6dXjr1xBXifqfSEupBr4RznnXurUgiiYBpb/iS9VoE/5Oc2', 'BUDI SANTOSO', 100000.00, 'anggota');
+
+-- Data awal simpanan & mutasi contoh untuk akun demo anggota (hanya jika belum ada data)
+INSERT INTO `simpanan` (`user_id`, `jenis`, `jumlah`)
+SELECT u.id, 'wajib', 150000.00 FROM `users` u
+WHERE u.no_anggota = '20261204001'
+  AND NOT EXISTS (SELECT 1 FROM `simpanan` s WHERE s.user_id = u.id);
+
+INSERT INTO `simpanan` (`user_id`, `jenis`, `jumlah`)
+SELECT u.id, 'sukarela', 500000.00 FROM `users` u
+WHERE u.no_anggota = '20261204001'
+  AND (SELECT COUNT(*) FROM `simpanan` s WHERE s.user_id = u.id) = 1;
+
+INSERT INTO `mutasi` (`user_id`, `tipe`, `jumlah`, `keterangan`)
+SELECT u.id, 'masuk', 150000.00, 'Setor Tunai Simpanan Wajib' FROM `users` u
+WHERE u.no_anggota = '20261204001'
+  AND NOT EXISTS (SELECT 1 FROM `mutasi` m WHERE m.user_id = u.id);
+
+INSERT INTO `mutasi` (`user_id`, `tipe`, `jumlah`, `keterangan`)
+SELECT u.id, 'masuk', 500000.00, 'Setor Tunai Simpanan Sukarela' FROM `users` u
+WHERE u.no_anggota = '20261204001'
+  AND (SELECT COUNT(*) FROM `mutasi` m WHERE m.user_id = u.id) = 1;
+
+INSERT INTO `notifikasi` (`user_id`, `pesan`, `is_read`)
+SELECT u.id, 'Selamat datang! Akun demo keanggotaan Koperasi KASUR Anda telah aktif.', 0 FROM `users` u
+WHERE u.no_anggota = '20261204001'
+  AND NOT EXISTS (SELECT 1 FROM `notifikasi` n WHERE n.user_id = u.id);
