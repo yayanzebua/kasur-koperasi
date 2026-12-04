@@ -25,7 +25,7 @@
                 <li><a href="<?= BASEURL ?>/admin/dashboard" class="nav-link" data-tooltip="Dashboard"><i class='bx bx-grid-alt'></i> <span class="nav-text">Dashboard</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/anggota" class="nav-link" data-tooltip="Data Anggota"><i class='bx bx-group'></i> <span class="nav-text">Data Anggota</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/transaksi" class="nav-link" data-tooltip="Transaksi Kasir"><i class='bx bx-transfer'></i> <span class="nav-text">Transaksi Kasir</span></a></li>
-                <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i class='bx bx-money'></i> <span class="nav-text">Data Pinjaman</span></a></li>
+                <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i class='bx bx-money'></i> <span class="nav-text">Data Pinjaman<?php if (!empty($pending_pinjaman)): ?><span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700;"><?= (int)$pending_pinjaman ?></span><?php endif; ?></span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/laporan" class="nav-link" data-tooltip="Laporan Transaksi"><i class='bx bx-receipt'></i> <span class="nav-text">Laporan Transaksi</span></a></li>
                 <li><a href="<?= BASEURL ?>/profil/index" class="nav-link active" data-tooltip="Profil Admin"><i class='bx bx-user-circle'></i> <span class="nav-text">Profil Admin</span></a></li>
             <?php else: ?>
@@ -129,7 +129,11 @@
         </div>
 
         <?php if ($user['role'] == 'admin'): ?>
-        <?php $nominalPokok = (int)($pengaturan_pokok['nilai'] ?? 100000); ?>
+        <?php
+            $nominalPokok = (int)($pengaturan_pokok['nilai'] ?? 100000);
+            $bungaPersen = isset($pengaturan_bunga) ? (float)$pengaturan_bunga : 1.5;
+            $maxPinjaman = isset($pengaturan_max_pinjaman) ? (int)$pengaturan_max_pinjaman : 25000000;
+        ?>
         <!-- Pengaturan Koperasi -->
         <div class="card" id="pengaturanKoperasi" style="width: 100%; margin-top: 25px; padding: 0; overflow: hidden; border: 1px solid #e5e7eb; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);">
             <div style="padding: 20px 30px; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; gap: 14px;">
@@ -137,8 +141,8 @@
                     <i class='bx bx-cog' style="color: #fff; font-size: 1.4rem;"></i>
                 </div>
                 <div>
-                    <h3 style="margin: 0; font-size: 1.1rem; color: #111827; font-weight: 700;">Pengaturan Koperasi</h3>
-                    <p style="margin: 2px 0 0 0; font-size: 0.85rem; color: #6b7280;">Ketentuan keanggotaan sesuai AD/ART &amp; keputusan Rapat Anggota</p>
+                    <h3 style="margin: 0; font-size: 1.1rem; color: #111827; font-weight: 700;">Pengaturan Koperasi (AD/ART)</h3>
+                    <p style="margin: 2px 0 0 0; font-size: 0.85rem; color: #6b7280;">Ketentuan simpanan pokok, jasa pinjaman, &amp; plafon pinjaman sesuai keputusan Rapat Anggota</p>
                 </div>
             </div>
 
@@ -146,7 +150,7 @@
                 <?= csrf_field() ?>
                 <input type="hidden" name="simpan_pengaturan" value="1">
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; align-items: start;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px; align-items: start;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label class="form-label" for="input_simpanan_pokok" style="font-size: 0.85rem; font-weight: 600; color: #374151;">Nominal Simpanan Pokok</label>
                         <div style="position: relative; margin-top: 8px;">
@@ -155,16 +159,37 @@
                                 value="<?= number_format($nominalPokok, 0, ',', '.') ?>" data-original="<?= $nominalPokok ?>"
                                 style="border-radius: 8px; padding: 10px 15px 10px 44px; font-size: 1rem; font-weight: 700; color: #111827; border: 1px solid #d1d5db;">
                         </div>
-                        <small style="display: block; margin-top: 6px; color: #6b7280; font-size: 0.78rem;">Minimal Rp 10.000 &middot; Maksimal Rp 100.000.000</small>
+                        <small style="display: block; margin-top: 6px; color: #6b7280; font-size: 0.78rem;">Rp 10.000 &ndash; Rp 100.000.000 (untuk anggota baru)</small>
                     </div>
 
-                    <div style="background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 10px; padding: 14px 16px; font-size: 0.82rem; color: #115e59; line-height: 1.55;">
-                        <div style="display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px;">
-                            <i class='bx bx-info-circle' style="font-size: 1.05rem;"></i> Ketentuan Simpanan Pokok
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="input_bunga_pinjaman" style="font-size: 0.85rem; font-weight: 600; color: #374151;">Jasa / Bunga Pinjaman per Bulan</label>
+                        <div style="position: relative; margin-top: 8px;">
+                            <input type="number" name="bunga_pinjaman_persen" id="input_bunga_pinjaman" class="form-control" step="0.1" min="0" max="10" required
+                                value="<?= htmlspecialchars((string)$bungaPersen) ?>"
+                                style="border-radius: 8px; padding: 10px 40px 10px 15px; font-size: 1rem; font-weight: 700; color: #111827; border: 1px solid #d1d5db;">
+                            <span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #6b7280; font-weight: 700; font-size: 0.95rem;">%</span>
                         </div>
-                        Dibayar <b>sekali</b> saat mendaftar, <b>sama</b> untuk setiap anggota, dan tidak dapat diambil selama masih menjadi anggota (UU No. 25/1992).
-                        Perubahan hanya berlaku untuk <b>anggota baru</b>.
+                        <small style="display: block; margin-top: 6px; color: #6b7280; font-size: 0.78rem;">0% (tanpa bunga) s/d 10% flat/bulan</small>
                     </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="input_max_pinjaman" style="font-size: 0.85rem; font-weight: 600; color: #374151;">Batas Maksimal Pinjaman</label>
+                        <div style="position: relative; margin-top: 8px;">
+                            <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #6b7280; font-weight: 600; font-size: 0.95rem;">Rp</span>
+                            <input type="text" name="max_pinjaman" id="input_max_pinjaman" class="form-control" inputmode="numeric" required
+                                value="<?= number_format($maxPinjaman, 0, ',', '.') ?>"
+                                style="border-radius: 8px; padding: 10px 15px 10px 44px; font-size: 1rem; font-weight: 700; color: #111827; border: 1px solid #d1d5db;">
+                        </div>
+                        <small style="display: block; margin-top: 6px; color: #6b7280; font-size: 0.78rem;">Rp 100.000 &ndash; Rp 500.000.000 per pengajuan</small>
+                    </div>
+                </div>
+
+                <div style="background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 10px; padding: 14px 16px; font-size: 0.82rem; color: #115e59; line-height: 1.55; margin-top: 18px;">
+                    <div style="display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px;">
+                        <i class='bx bx-info-circle' style="font-size: 1.05rem;"></i> Ketentuan Transparansi AD/ART
+                    </div>
+                    Simpanan Pokok berlaku untuk anggota baru. Perubahan Jasa Pinjaman &amp; Plafon Maksimal langsung berlaku untuk pengajuan pinjaman baru tanpa mengubah pinjaman yang sedang berjalan.
                 </div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px dashed #e5e7eb;">
@@ -321,36 +346,49 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
     (function () {
         const input = document.getElementById('input_simpanan_pokok');
+        const inputMax = document.getElementById('input_max_pinjaman');
+        const inputBunga = document.getElementById('input_bunga_pinjaman');
         const form = document.getElementById('formPengaturan');
         if (!input || !form) return;
 
         const toNumber = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
         const fmt = n => n.toLocaleString('id-ID');
 
-        input.addEventListener('input', function () {
-            const n = toNumber(this.value);
-            this.value = n ? fmt(n) : '';
+        [input, inputMax].forEach(el => {
+            if (!el) return;
+            el.addEventListener('input', function () {
+                const n = toNumber(this.value);
+                this.value = n ? fmt(n) : '';
+            });
         });
 
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             const baru = toNumber(input.value);
-            const lama = parseInt(input.dataset.original, 10) || 0;
+            const maxBaru = inputMax ? toNumber(inputMax.value) : 25000000;
+            const bungaBaru = inputBunga ? parseFloat(inputBunga.value) : 1.5;
 
             if (baru < 10000 || baru > 100000000) {
                 Swal.fire({ icon: 'error', title: 'Nominal Tidak Valid', html: 'Simpanan Pokok harus antara <b>Rp 10.000</b> dan <b>Rp 100.000.000</b>.', confirmButtonColor: '#5bc0be', confirmButtonText: 'Mengerti' });
                 return;
             }
-            if (baru === lama) {
-                Swal.fire({ icon: 'info', title: 'Tidak Ada Perubahan', text: 'Nominal Simpanan Pokok masih sama.', confirmButtonColor: '#5bc0be' });
+            if (isNaN(bungaBaru) || bungaBaru < 0 || bungaBaru > 10) {
+                Swal.fire({ icon: 'error', title: 'Jasa Tidak Valid', html: 'Jasa pinjaman per bulan harus antara <b>0%</b> dan <b>10%</b>.', confirmButtonColor: '#5bc0be', confirmButtonText: 'Mengerti' });
+                return;
+            }
+            if (maxBaru < 100000 || maxBaru > 500000000) {
+                Swal.fire({ icon: 'error', title: 'Plafon Tidak Valid', html: 'Batas maksimal pinjaman harus antara <b>Rp 100.000</b> dan <b>Rp 500.000.000</b>.', confirmButtonColor: '#5bc0be', confirmButtonText: 'Mengerti' });
                 return;
             }
 
             Swal.fire({
                 icon: 'warning',
-                title: 'Ubah Simpanan Pokok?',
-                html: '<div style="font-size:0.95rem;color:#374151;">Rp ' + fmt(lama) + ' &rarr; <b style="color:#0f766e;">Rp ' + fmt(baru) + '</b></div>' +
-                      '<p style="font-size:0.85rem;color:#6b7280;margin-top:10px;">Pastikan perubahan ini sudah sesuai keputusan Rapat Anggota. Hanya berlaku untuk anggota baru.</p>',
+                title: 'Simpan Pengaturan AD/ART?',
+                html: '<div style="font-size:0.9rem;color:#374151;line-height:1.8;text-align:left;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;">' +
+                      '<b>Simpanan Pokok:</b> Rp ' + fmt(baru) + '<br>' +
+                      '<b>Jasa Pinjaman:</b> ' + bungaBaru + '% / bulan<br>' +
+                      '<b>Plafon Maksimal:</b> Rp ' + fmt(maxBaru) +
+                      '</div>',
                 showCancelButton: true,
                 confirmButtonColor: '#5bc0be',
                 cancelButtonColor: '#9ca3af',

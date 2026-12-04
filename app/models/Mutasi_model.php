@@ -34,6 +34,23 @@ class Mutasi_model {
         return $this->db->resultSet();
     }
 
+    public function getCashflowSummary(): array {
+        $this->db->query('
+            SELECT
+                COALESCE(SUM(CASE WHEN tipe = "masuk" THEN jumlah ELSE 0 END), 0) AS total_masuk,
+                COALESCE(SUM(CASE WHEN tipe = "keluar" THEN jumlah ELSE 0 END), 0) AS total_keluar
+            FROM ' . $this->table
+        );
+        $row = $this->db->single();
+        $masuk = (float)($row['total_masuk'] ?? 0);
+        $keluar = (float)($row['total_keluar'] ?? 0);
+        return [
+            'total_masuk'  => $masuk,
+            'total_keluar' => $keluar,
+            'saldo_bersih' => $masuk - $keluar,
+        ];
+    }
+
     public function getCashflow6Bulan() {
         $this->db->query("
             SELECT 

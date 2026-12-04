@@ -32,7 +32,7 @@
                 <li><a href="<?= BASEURL ?>/admin/transaksi" class="nav-link" data-tooltip="Transaksi Kasir"><i
                             class='bx bx-transfer'></i> <span class="nav-text">Transaksi Kasir</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link active" data-tooltip="Data Pinjaman"><i
-                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman</span></a></li>
+                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman<?php if (!empty($pending_pinjaman)): ?><span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700;"><?= (int)$pending_pinjaman ?></span><?php endif; ?></span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/laporan" class="nav-link" data-tooltip="Laporan Transaksi"><i
                             class='bx bx-receipt'></i> <span class="nav-text">Laporan Transaksi</span></a></li>
                 <li><a href="<?= BASEURL ?>/profil/index" class="nav-link" data-tooltip="Profil Admin"><i
@@ -232,6 +232,7 @@
                                             style="font-size: 0.75rem; color: #64748b; font-weight: 500; display: flex; align-items: center; gap: 4px; margin-top: 2px;">
                                             <i class='bx bx-time-five' style="color: #0284c7;"></i>
                                             <?= !empty($p['tenor_bulan']) ? $p['tenor_bulan'] . ' Bulan' : '12 Bulan' ?>
+                                            &middot; Jasa <?= number_format((float)($p['bunga_persen'] ?? 0), 1) ?>%/bln
                                         </div>
                                     </td>
                                     <td
@@ -257,12 +258,14 @@
                                         <?php endif; ?>
                                     </td>
                                     <td style="text-align: center; white-space: nowrap;">
+                                        <?php $angsuranList = $angsuran_map[$p['id']] ?? []; ?>
                                         <?php if ($p['status'] == 'menunggu_persetujuan'): ?>
                                             <form method="POST" style="display: flex; justify-content: center; gap: 6px;"
                                                 id="form-action-<?= $p['id'] ?>">
                                                 <?= csrf_field() ?>
                                                 <input type="hidden" name="pinjaman_id" value="<?= $p['id'] ?>">
                                                 <input type="hidden" name="action" id="action-<?= $p['id'] ?>" value="">
+                                                <input type="hidden" name="alasan_tolak" id="alasan-tolak-<?= $p['id'] ?>" value="">
                                                 <button type="button"
                                                     onclick="confirmAction('<?= $p['id'] ?>', 'approve', 'Setujui')"
                                                     class="btn-action-soft btn-approve" title="Setujui"
@@ -275,6 +278,12 @@
                                                     <i class='bx bx-x-circle' style="font-size: 1.2rem; margin: 0;"></i>
                                                 </button>
                                             </form>
+                                        <?php elseif (!empty($angsuranList)): ?>
+                                            <button type="button"
+                                                onclick="showAngsuran(<?= (int)$p['id'] ?>, <?= htmlspecialchars(json_encode($p['nama']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($angsuranList), ENT_QUOTES, 'UTF-8') ?>)"
+                                                class="btn-action-soft" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 6px 10px; width: auto;" title="Lihat Riwayat Angsuran">
+                                                <i class='bx bx-list-ul'></i> <?= count($angsuranList) ?>x
+                                            </button>
                                         <?php else: ?>
                                             <span style="color: #94a3b8; font-style: italic; font-size: 0.85rem;"><i
                                                     class='bx bx-minus'></i> Selesai</span>
@@ -334,17 +343,63 @@
             });
         });
 
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function showAngsuran(pinjamanId, nama, list) {
+            let rows = '';
+            list.forEach((a, i) => {
+                const nominal = new Intl.NumberFormat('id-ID').format(a.jumlah_bayar || 0);
+                rows += `<tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:8px;text-align:center;">${i + 1}</td>
+                    <td style="padding:8px;">${escapeHtml(a.tanggal)}</td>
+                    <td style="padding:8px;text-align:right;font-weight:700;color:#059669;">Rp ${nominal}</td>
+                </tr>`;
+            });
+            Swal.fire({
+                title: 'Riwayat Angsuran #' + pinjamanId,
+                html: `<div style="text-align:left;font-size:0.88rem;color:#475569;margin-bottom:10px;">Anggota: <b>${escapeHtml(nama)}</b></div>
+                       <div style="max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                         <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+                           <thead><tr style="background:#f8fafc;color:#475569;"><th style="padding:8px;">No</th><th style="padding:8px;text-align:left;">Waktu</th><th style="padding:8px;text-align:right;">Dibayar</th></tr></thead>
+                           <tbody>${rows}</tbody>
+                         </table>
+                       </div>`,
+                confirmButtonColor: '#5bc0be',
+                confirmButtonText: 'Tutup'
+            });
+        }
+
         function confirmAction(id, action, actionName) {
-            let titleText = action === 'approve' ? 'Setujui Pengajuan?' : 'Tolak Pengajuan?';
-            let descText = action === 'approve' ? 'Pinjaman ini akan disetujui dan dananya akan dicairkan.' : 'Pengajuan pinjaman ini akan ditolak.';
-            let confirmBtnColor = action === 'approve' ? '#10b981' : '#ef4444';
+            if (action === 'reject') {
+                Swal.fire({
+                    title: 'Tolak Pengajuan Pinjaman?',
+                    text: 'Berikan alasan penolakan (akan dikirim ke notifikasi anggota):',
+                    input: 'textarea',
+                    inputPlaceholder: 'Contoh: Saldo simpanan belum mencukupi batas minimal...',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#ef4444',
+                    cancelButtonColor: '#94a3b8',
+                    confirmButtonText: 'Ya, Tolak',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        document.getElementById('action-' + id).value = 'reject';
+                        document.getElementById('alasan-tolak-' + id).value = result.value || '';
+                        document.getElementById('form-action-' + id).submit();
+                    }
+                });
+                return;
+            }
 
             Swal.fire({
-                title: titleText,
-                text: descText,
+                title: 'Setujui Pengajuan?',
+                text: 'Pinjaman ini akan disetujui dan dananya akan dicairkan.',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonColor: confirmBtnColor,
+                confirmButtonColor: '#10b981',
                 cancelButtonColor: '#94a3b8',
                 confirmButtonText: 'Ya, ' + actionName,
                 cancelButtonText: 'Batal'

@@ -109,6 +109,12 @@
                                 <?php elseif($pinjaman['status'] == 'menunggu_persetujuan'): ?>
                                     <div style="width: 8px; height: 8px; background: #f59e0b; border-radius: 50%; box-shadow: 0 0 0 2px #fef3c7;"></div>
                                     <span style="color: #d97706; font-weight: 600; font-size: 0.875rem; letter-spacing: 0.02em;">Status: Menunggu Persetujuan</span>
+                                    <form method="POST" id="form-batal-pinjaman" style="display:inline; margin-left: 8px;">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="batalkan_pinjaman" value="1">
+                                        <input type="hidden" name="pinjaman_id" value="<?= (int)$pinjaman['id'] ?>">
+                                        <button type="button" onclick="confirmCancelLoan()" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:2px 8px; font-size:0.75rem; font-weight:600; cursor:pointer;">Batalkan</button>
+                                    </form>
                                 <?php elseif($pinjaman['status'] == 'ditolak'): ?>
                                     <div style="width: 8px; height: 8px; background: #94a3b8; border-radius: 50%; box-shadow: 0 0 0 2px #e2e8f0;"></div>
                                     <span style="color: #475569; font-weight: 600; font-size: 0.875rem; letter-spacing: 0.02em;">Status: Ditolak</span>
@@ -141,18 +147,24 @@
 
             <?php if($pinjaman['status'] == 'belum_lunas'): ?>
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); max-width: 500px; margin-bottom: 32px;">
-                <div style="padding: 20px 24px; border-bottom: 1px solid #e2e8f0;">
+                <div style="padding: 20px 24px; border-bottom: 1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <h3 style="margin: 0; font-size: 1rem; color: #0f172a; font-weight: 600;">Pembayaran Cicilan</h3>
+                    <span style="font-size:0.78rem; background:#faf5ff; color:#7e22ce; border:1px solid #e9d5ff; padding:4px 10px; border-radius:6px; font-weight:600;">
+                        Saldo Sukarela: Rp <?= number_format($saldo_sukarela ?? 0, 0, ',', '.') ?>
+                    </span>
                 </div>
                 <div style="padding: 24px;">
                     <form method="POST" id="form-pembayaran">
                         <?= csrf_field() ?>
                         <div style="margin-bottom: 20px;">
-                            <label style="display: block; font-size: 0.875rem; font-weight: 500; color: #475569; margin-bottom: 8px;">Jumlah Pembayaran (Rp)</label>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <label style="display: block; font-size: 0.875rem; font-weight: 500; color: #475569;">Jumlah Pembayaran (Rp)</label>
+                                <button type="button" onclick="fillFullPay(<?= (float)$pinjaman['sisa_pinjaman'] ?>, <?= (float)($saldo_sukarela ?? 0) ?>)" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:0.75rem; font-weight:600; padding:3px 9px; border-radius:6px; cursor:pointer;">Isi Maksimal</button>
+                            </div>
                             <input type="text" name="jumlah_bayar" id="jumlah_bayar" value="" placeholder="Contoh: Rp <?= number_format(min(100000, $pinjaman['sisa_pinjaman']), 0, ',', '.') ?>" required 
                                 style="width: 100%; box-sizing: border-box; padding: 10px 14px; font-size: 0.95rem; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; transition: border-color 0.2s;"
                                 onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#cbd5e1'">
-                            <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 6px;">Minimal pembayaran Rp 10.000</div>
+                            <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 6px;">Dipotong otomatis dari Simpanan Sukarela &middot; Minimal Rp <?= number_format(min(10000, $pinjaman['sisa_pinjaman']), 0, ',', '.') ?></div>
                         </div>
                         <button type="button" onclick="confirmPayment()" 
                             style="width: 100%; padding: 12px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px;"
@@ -176,16 +188,20 @@
             </div>
             
             <?php if(!$pinjaman || in_array($pinjaman['status'], ['lunas', 'ditolak'])): ?>
+            <?php
+                $bungaRate = isset($bunga_persen) ? (float)$bunga_persen : 1.5;
+                $maxPlafon = isset($max_pinjaman) ? (float)$max_pinjaman : 25000000;
+            ?>
             <div style="padding: 24px;">
-                <p style="margin: 0 0 20px 0; color: #64748b; font-size: 0.9rem; line-height: 1.5;">Anda tidak memiliki tagihan aktif. Silakan ajukan pinjaman baru dengan mengisi nominal di bawah ini. Pengajuan Anda akan direview oleh pengurus.</p>
+                <p style="margin: 0 0 16px 0; color: #64748b; font-size: 0.9rem; line-height: 1.5;">Anda tidak memiliki tagihan aktif. Ketentuan saat ini: Jasa <b><?= number_format($bungaRate, 1) ?>%/bulan</b> &middot; Plafon Maksimal <b>Rp <?= number_format($maxPlafon, 0, ',', '.') ?></b>.</p>
                 <form method="POST" id="form-pengajuan">
                     <?= csrf_field() ?>
                     <div style="margin-bottom: 16px;">
-                        <label style="display: block; font-size: 0.875rem; font-weight: 500; color: #475569; margin-bottom: 8px;">Nominal Pinjaman (Rp)</label>
+                        <label style="display: block; font-size: 0.875rem; font-weight: 500; color: #475569; margin-bottom: 8px;">Nominal Pinjaman Pokok (Rp)</label>
                         <input type="text" name="nominal_pinjaman" id="nominal_pinjaman" required placeholder="Contoh: Rp 1.000.000"
                             style="width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 1rem; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; transition: border-color 0.2s;"
                             onfocus="this.style.borderColor='#0284c7'" onblur="this.style.borderColor='#cbd5e1'">
-                        <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 6px;">Minimal pengajuan Rp 100.000</div>
+                        <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 6px;">Minimal Rp 100.000 &middot; Maksimal Rp <?= number_format($maxPlafon, 0, ',', '.') ?></div>
                     </div>
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; font-size: 0.875rem; font-weight: 500; color: #475569; margin-bottom: 8px;">Jangka Waktu (Tenor)</label>
@@ -201,11 +217,12 @@
 
                     <!-- Simulasi Cicilan Card -->
                     <div id="simulasiCard" style="display: none; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px 16px; margin-bottom: 20px;">
-                        <div style="font-size: 0.75rem; font-weight: 700; color: #15803d; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-                            <i class='bx bx-calculator' style="font-size: 1rem;"></i> Estimasi Cicilan Pokok
+                        <div style="font-size: 0.75rem; font-weight: 700; color: #15803d; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                            <i class='bx bx-calculator' style="font-size: 1rem;"></i> Simulasi Rincian Pinjaman
                         </div>
-                        <div style="font-size: 1.25rem; font-weight: 800; color: #166534;" id="estimasiCicilan">Rp 0 / bulan</div>
-                        <div style="font-size: 0.75rem; color: #15803d; margin-top: 4px; opacity: 0.9;">*Tanpa bunga terselubung. Angsuran dapat dibayar bertahap kapan saja.</div>
+                        <div style="font-size: 1.2rem; font-weight: 800; color: #166534;" id="estimasiCicilan">Rp 0 / bulan</div>
+                        <div style="font-size: 0.78rem; color: #166534; margin-top: 6px; line-height: 1.5;" id="rincianJasaText"></div>
+                        <div style="font-size: 0.74rem; color: #15803d; margin-top: 4px; opacity: 0.85;">*Angsuran dapat dibayar bertahap kapan saja melalui Simpanan Sukarela atau Kasir.</div>
                     </div>
 
                     <input type="hidden" name="ajukan_pinjaman" value="1">
@@ -244,17 +261,18 @@
                                 <th style="padding: 16px 24px; color: #475569; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Nominal Pinjaman</th>
                                 <th style="padding: 16px 24px; color: #475569; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Sisa Tagihan</th>
                                 <th style="padding: 16px 24px; color: #475569; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Status</th>
+                                <th style="padding: 16px 24px; color: #475569; font-weight: 600; border-bottom: 1px solid #cbd5e1; text-align: center;">Riwayat Angsuran</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php $no = 1; foreach($all_pinjaman as $p): ?>
+                            <?php $no = 1; foreach($all_pinjaman as $p): $angList = $angsuran_map[$p['id']] ?? []; ?>
                             <tr style="border-bottom: 1px solid #e2e8f0; transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                                 <td style="padding: 16px 24px; color: #64748b;"><?= $no++ ?></td>
                                 <td style="padding: 16px 24px; color: #0f172a; font-weight: 500;"><?= date('d/m/Y H:i', strtotime($p['tanggal'])) ?></td>
                                 <td style="padding: 16px 24px; color: #0f172a;">
                                     Rp <?= number_format($p['total_pinjaman'], 0, ',', '.') ?>
                                     <div style="font-size: 0.75rem; color: #64748b; font-weight: 500; display: flex; align-items: center; gap: 4px; margin-top: 2px;">
-                                        <i class='bx bx-time-five' style="color: #0284c7;"></i> <?= !empty($p['tenor_bulan']) ? $p['tenor_bulan'] . ' Bln' : '12 Bln' ?>
+                                        <i class='bx bx-time-five' style="color: #0284c7;"></i> <?= !empty($p['tenor_bulan']) ? $p['tenor_bulan'] . ' Bln' : '12 Bln' ?> &middot; <?= number_format((float)($p['bunga_persen'] ?? 0), 1) ?>%/bln
                                     </div>
                                 </td>
                                 <td style="padding: 16px 24px; color: #e11d48; font-weight: 500;">Rp <?= number_format($p['sisa_pinjaman'], 0, ',', '.') ?></td>
@@ -267,6 +285,15 @@
                                         <span style="display: inline-flex; align-items: center; padding: 4px 10px; background: #f1f5f9; color: #475569; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;"><i class='bx bx-x' style="margin-right: 4px;"></i> Ditolak</span>
                                     <?php else: ?>
                                         <span style="display: inline-flex; align-items: center; padding: 4px 10px; background: #ffe4e6; color: #e11d48; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;"><i class='bx bx-loader-circle bx-spin' style="margin-right: 4px;"></i> Belum Lunas</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td style="padding: 16px 24px; text-align: center;">
+                                    <?php if (!empty($angList)): ?>
+                                        <button type="button" onclick="showMemberAngsuran(<?= (int)$p['id'] ?>, <?= htmlspecialchars(json_encode($angList), ENT_QUOTES, 'UTF-8') ?>)" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:5px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                                            Lihat (<?= count($angList) ?>x)
+                                        </button>
+                                    <?php else: ?>
+                                        <span style="color:#94a3b8; font-size:0.8rem;">-</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -383,11 +410,65 @@ function confirmPayment() {
     });
 }
 
+const BUNGA_PERSEN = <?= json_encode((float)($bunga_persen ?? 1.5)) ?>;
+const MAX_PINJAMAN = <?= json_encode((float)($max_pinjaman ?? 25000000)) ?>;
+
+function fillFullPay(sisaTagihan, saldoSukarela) {
+    const maks = Math.min(sisaTagihan, saldoSukarela);
+    if (maks <= 0) {
+        Swal.fire({ icon: 'info', title: 'Saldo Sukarela Kosong', text: 'Silakan setor Simpanan Sukarela melalui kasir koperasi terlebih dahulu.', confirmButtonColor: '#5bc0be' });
+        return;
+    }
+    const el = document.getElementById('jumlah_bayar');
+    if (el) el.value = formatRupiah(String(Math.floor(maks)), 'Rp ');
+}
+
+function confirmCancelLoan() {
+    Swal.fire({
+        title: 'Batalkan Pengajuan?',
+        text: 'Pengajuan pinjaman yang masih menunggu persetujuan akan dibatalkan.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#94a3b8',
+        confirmButtonText: 'Ya, Batalkan',
+        cancelButtonText: 'Kembali'
+    }).then((r) => {
+        if (r.isConfirmed) {
+            document.getElementById('form-batal-pinjaman').submit();
+        }
+    });
+}
+
+function showMemberAngsuran(pinjamanId, list) {
+    let rows = '';
+    list.forEach((a, i) => {
+        const nom = new Intl.NumberFormat('id-ID').format(a.jumlah_bayar || 0);
+        rows += `<tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:8px;text-align:center;">${i + 1}</td>
+            <td style="padding:8px;">${escapeHtml(a.tanggal)}</td>
+            <td style="padding:8px;text-align:right;font-weight:700;color:#059669;">Rp ${nom}</td>
+        </tr>`;
+    });
+    Swal.fire({
+        title: 'Riwayat Angsuran #' + pinjamanId,
+        html: `<div style="max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                 <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+                   <thead><tr style="background:#f8fafc;color:#475569;"><th style="padding:8px;">No</th><th style="padding:8px;text-align:left;">Waktu</th><th style="padding:8px;text-align:right;">Dibayar</th></tr></thead>
+                   <tbody>${rows}</tbody>
+                 </table>
+               </div>`,
+        confirmButtonColor: '#5bc0be',
+        confirmButtonText: 'Tutup'
+    });
+}
+
 function updateSimulasiPinjaman() {
     const inputNominal = document.getElementById('nominal_pinjaman');
     const selectTenor = document.getElementById('tenor_bulan');
     const simulasiCard = document.getElementById('simulasiCard');
     const estimasiEl = document.getElementById('estimasiCicilan');
+    const rincianEl = document.getElementById('rincianJasaText');
     if (!inputNominal || !selectTenor || !simulasiCard) return;
 
     const nominalRaw = inputNominal.value.replace(/[^0-9]/g, '');
@@ -395,8 +476,14 @@ function updateSimulasiPinjaman() {
     const tenor = parseInt(selectTenor.value, 10);
 
     if (nominal >= 100000 && tenor > 0) {
-        const cicilan = Math.ceil(nominal / tenor);
-        estimasiEl.innerText = 'Rp ' + cicilan.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ' / bulan';
+        const totalBunga = Math.round(nominal * (BUNGA_PERSEN / 100) * tenor);
+        const totalTagihan = nominal + totalBunga;
+        const cicilan = Math.ceil(totalTagihan / tenor);
+        const fmt = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+        estimasiEl.innerText = fmt(cicilan) + ' / bulan';
+        if (rincianEl) {
+            rincianEl.innerHTML = `Pokok: <b>${fmt(nominal)}</b> + Jasa (${BUNGA_PERSEN}% &times; ${tenor} bln): <b>${fmt(totalBunga)}</b> = Total Tagihan: <b>${fmt(totalTagihan)}</b>`;
+        }
         simulasiCard.style.display = 'block';
     } else {
         simulasiCard.style.display = 'none';
@@ -417,6 +504,7 @@ function confirmApply() {
     const nominalVal = inputNominal ? inputNominal.value : '';
     const nominalNum = parseFloat(nominalVal.replace(/[^0-9]/g, ''));
     const tenorVal = selectTenor ? selectTenor.value : '12';
+    const tenorInt = parseInt(tenorVal, 10) || 12;
 
     if (!nominalNum || nominalNum < 100000) {
         Swal.fire({
@@ -428,16 +516,29 @@ function confirmApply() {
         return;
     }
 
-    const cicilanEst = Math.ceil(nominalNum / parseInt(tenorVal, 10));
-    const cicilanStr = 'Rp ' + cicilanEst.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    if (nominalNum > MAX_PINJAMAN) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Melebihi Plafon Pinjaman',
+            text: 'Maksimal pengajuan pinjaman adalah Rp ' + new Intl.NumberFormat('id-ID').format(MAX_PINJAMAN) + '.',
+            confirmButtonColor: '#0284c7'
+        });
+        return;
+    }
+
+    const totalBunga = Math.round(nominalNum * (BUNGA_PERSEN / 100) * tenorInt);
+    const totalTagihan = nominalNum + totalBunga;
+    const cicilanEst = Math.ceil(totalTagihan / tenorInt);
+    const fmt = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
 
     Swal.fire({
         title: 'Konfirmasi Pengajuan Pinjaman',
         html: `
-            <div style="text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-top: 10px; font-size: 0.9rem;">
-                <div style="margin-bottom: 8px;"><strong>Total Pinjaman:</strong> <span style="color: #0284c7; font-weight: 700;">${escapeHtml(nominalVal)}</span></div>
-                <div style="margin-bottom: 8px;"><strong>Tenor:</strong> ${tenorVal} Bulan</div>
-                <div><strong>Estimasi Cicilan Pokok:</strong> <span style="color: #16a34a; font-weight: 700;">${cicilanStr} / bln</span></div>
+            <div style="text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-top: 10px; font-size: 0.9rem; line-height: 1.7;">
+                <div><strong>Pokok Pinjaman:</strong> <span style="color: #0284c7; font-weight: 700;">${escapeHtml(nominalVal)}</span></div>
+                <div><strong>Tenor &amp; Jasa:</strong> ${tenorInt} Bulan (${BUNGA_PERSEN}%/bln = ${fmt(totalBunga)})</div>
+                <div><strong>Total Tagihan:</strong> <span style="color: #0f172a; font-weight: 700;">${fmt(totalTagihan)}</span></div>
+                <div><strong>Estimasi Cicilan:</strong> <span style="color: #16a34a; font-weight: 700;">${fmt(cicilanEst)} / bln</span></div>
             </div>
             <p style="margin-top: 14px; font-size: 0.85rem; color: #64748b;">Pengajuan ini akan dikirim ke pengurus koperasi untuk ditinjau.</p>
         `,

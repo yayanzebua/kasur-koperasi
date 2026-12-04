@@ -1386,8 +1386,10 @@
                     <button type="submit" class="btn-solid">Akses Dashboard</button>
                 </form>
 
-                <a href="#" class="glass-link" id="btnBackWelcome" style="margin-top: 20px;"><i
-                        class='bx bx-arrow-back'></i> Batal</a>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                    <a href="#" class="glass-link" id="btnBackWelcome"><i class='bx bx-arrow-back'></i> Batal</a>
+                    <a href="#" class="glass-link" id="btnHelpLogin" style="font-size: 0.85rem;"><i class='bx bx-help-circle'></i> Lupa PIN / Bantuan?</a>
+                </div>
             </div>
 
             <!-- FORM REGISTER PANEL -->
@@ -1528,6 +1530,22 @@
 
         if (btnShow) { btnShow.addEventListener('click', () => slideToForm(pForm)); }
         if (btnBack) { btnBack.addEventListener('click', (e) => { e.preventDefault(); slideToWelcome(pForm); }); }
+        const btnHelpLogin = document.getElementById('btnHelpLogin');
+        if (btnHelpLogin) {
+            btnHelpLogin.addEventListener('click', (e) => {
+                e.preventDefault();
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Bantuan Akses Anggota',
+                    html: '<div style="text-align:left;font-size:0.9rem;color:#475569;line-height:1.6;">' +
+                          '<p style="margin-bottom:8px;"><b>Belum terdaftar?</b> Silakan hubungi Pengurus / Admin Koperasi dengan membawa KTP untuk pendaftaran Nomor Anggota &amp; Simpanan Pokok.</p>' +
+                          '<p style="margin-bottom:0;"><b>Lupa PIN?</b> Hubungi Pengurus untuk melakukan reset PIN ke default, lalu segera ganti PIN baru melalui menu <b>Profil Saya</b>.</p>' +
+                          '</div>',
+                    confirmButtonColor: '#00796b',
+                    confirmButtonText: 'Mengerti'
+                });
+            });
+        }
 
         if (btnShowReg) { btnShowReg.addEventListener('click', (e) => { e.preventDefault(); slideToForm(pReg); }); }
         if (btnBackReg) { btnBackReg.addEventListener('click', (e) => { e.preventDefault(); slideToWelcome(pReg); }); }

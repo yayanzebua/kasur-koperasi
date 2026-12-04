@@ -95,11 +95,11 @@ Setelah mengimpor [`database/kasur-db.sql`](database/kasur-db.sql), Anda dapat l
 
 ### 🛡️ Portal Pengurus (Admin)
 - **Dashboard Analitik Real-Time**: Ringkasan anggota aktif, total aset kas simpanan, total piutang beredar, grafik arus kas 6 bulan terakhir, komposisi aset, peringatan pinjaman jatuh tempo, dan log aktivitas admin.
-- **Manajemen Anggota**: Pendaftaran anggota dengan auto-generate Nomor Anggota (`YYYYMMDDXXX`), validasi NIK 16 digit unik, kartu detail anggota interaktif, edit data, serta reset PIN ke default.
-- **Transaksi Kasir Terpadu**: Proses Setor Simpanan (Wajib/Sukarela), Tarik Tunai Sukarela, dan Setor Angsuran Pinjaman dalam satu transaksi database (`PDO Transaction`).
-- **Manajemen Pinjaman**: Persetujuan/penolakan pengajuan pinjaman dengan perhitungan otomatis tanggal jatuh tempo berdasarkan tenor, notifikasi otomatis ke anggota, dan pencegahan *double-approval*.
+- **Manajemen Anggota**: Pendaftaran anggota dengan auto-generate Nomor Anggota (`YYYYMMDDXXX`), validasi NIK 16 digit unik, kartu detail anggota interaktif (rincian simpanan & pinjaman), edit data, reset PIN, serta penutupan/hapus akun anggota yang aman (terblokir jika masih ada pinjaman aktif).
+- **Transaksi Kasir Terpadu**: Proses Setor Simpanan (Wajib/Sukarela), Tarik Tunai Sukarela, dan Setor Angsuran Pinjaman dalam satu transaksi database (`PDO Transaction`), dilengkapi info saldo & sisa pinjaman anggota real-time serta **Cetak Struk Bukti Transaksi**.
+- **Manajemen Pinjaman**: Persetujuan/penolakan pengajuan pinjaman (dengan alasan penolakan ke notifikasi anggota), badge pengajuan baru di sidebar, perhitungan otomatis tanggal jatuh tempo, dan riwayat angsuran per pinjaman.
 - **Laporan Arus Kas & Ekspor**: Filter berdasarkan rentang tanggal & jenis mutasi (masuk/keluar), grafik interaktif, unduh **PDF**, dan ekspor **Excel (`.xlsx`)** berformat lengkap dengan kop & logo koperasi.
-- **Pengaturan AD/ART & Backup**: Pengaturan nominal Simpanan Pokok dinamis serta fitur **Backup Database (`.sql`)** langsung dari dashboard.
+- **Pengaturan AD/ART & Backup**: Pengaturan dinamis nominal Simpanan Pokok, Jasa/Bunga Pinjaman (`%`/bulan), dan Plafon Maksimal Pinjaman, serta fitur **Backup Database (`.sql`)** langsung dari dashboard.
 
 </td>
 <td width="50%" valign="top">
@@ -108,10 +108,10 @@ Setelah mengimpor [`database/kasur-db.sql`](database/kasur-db.sql), Anda dapat l
 - **Beranda Anggota**: Informasi cepat total saldo simpanan, sisa tagihan pinjaman berjalan, dan riwayat aktivitas mutasi terakhir.
 - **Rincian Simpanan**: Pemantauan terpisah antara **Simpanan Pokok**, **Simpanan Wajib**, dan **Simpanan Sukarela** beserta riwayat setoran terbaru.
 - **Pengajuan & Pembayaran Pinjaman**:
-  - Simulasi cicilan pokok real-time sesuai nominal dan tenor (`3`–`36` bulan).
-  - Pembayaran cicilan langsung memotong saldo **Simpanan Sukarela** secara atomik.
-  - Indikator jatuh tempo dan riwayat seluruh pengajuan pinjaman.
-- **Riwayat Mutasi & Rekening Koran**: Daftar mutasi lengkap beserta tombol **Download Rekening Koran (PDF)** siap cetak.
+  - Simulasi cicilan real-time lengkap dengan rincian Pokok, Jasa Koperasi (`%`/bulan), Total Tagihan, dan Plafon Maksimal sesuai AD/ART.
+  - Pembayaran cicilan langsung memotong saldo **Simpanan Sukarela** secara atomik (dengan info saldo langsung di form).
+  - Fitur **Batalkan Pengajuan** selama status masih menunggu persetujuan, indikator jatuh tempo, dan **Riwayat Angsuran** per pinjaman.
+- **Riwayat Mutasi, Struk, & Rekening Koran**: Ringkasan saldo simpanan aktual, preview **Bukti / Struk Mutasi**, serta tombol **Download Rekening Koran (PDF)** siap cetak.
 - **Notifikasi & Keamanan Akun**: Notifikasi otomatis saat registrasi, persetujuan/penolakan pinjaman, atau pelunasan, serta fitur ubah PIN 6 digit mandiri.
 
 </td>

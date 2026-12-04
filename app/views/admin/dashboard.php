@@ -204,7 +204,7 @@
                         <span class="nav-text">Data Anggota</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/transaksi" class="nav-link" data-tooltip="Transaksi Kasir"><i class='bx bx-transfer'></i> <span class="nav-text">Transaksi Kasir</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i
-                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman</span></a></li>
+                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman<?php if (!empty($pending_pinjaman)): ?><span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700;"><?= (int)$pending_pinjaman ?></span><?php endif; ?></span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/laporan" class="nav-link" data-tooltip="Laporan Transaksi"><i
                             class='bx bx-receipt'></i> <span class="nav-text">Laporan Transaksi</span></a></li>
                 <li><a href="<?= BASEURL ?>/profil/index" class="nav-link" data-tooltip="Profil Admin"><i class='bx bx-user-circle'></i>
@@ -238,7 +238,7 @@
                 <div class="header-actions">
                     <a href="<?= BASEURL ?>/admin/pinjaman" class="icon-btn" title="Pengajuan & Jatuh Tempo Pinjaman">
                         <i class='bx bx-bell'></i>
-                        <?php if (!empty($jatuh_tempo)): ?>
+                        <?php if (!empty($jatuh_tempo) || !empty($pending_pinjaman)): ?>
                             <span class="badge-dot"></span>
                         <?php endif; ?>
                     </a>
@@ -283,6 +283,19 @@
                     </div>
                 </div>
 
+                <!-- Alert Pengajuan Pinjaman Baru -->
+                <?php if (!empty($pending_pinjaman)): ?>
+                <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 12px; color: #92400e; font-size: 0.9rem; font-weight: 600;">
+                        <i class='bx bx-time-five' style="font-size: 1.4rem; color: #d97706;"></i>
+                        <span>Ada <b><?= (int)$pending_pinjaman ?> pengajuan pinjaman</b> baru yang menunggu persetujuan pengurus.</span>
+                    </div>
+                    <a href="<?= BASEURL ?>/admin/pinjaman" class="btn btn-outline" style="width: auto; padding: 6px 14px; font-size: 0.82rem; border-color: #d97706; color: #92400e; background: #fff;">
+                        Tinjau Sekarang &rarr;
+                    </a>
+                </div>
+                <?php endif; ?>
+
                 <!-- KPI Cards -->
                 <div class="kpi-grid">
                     <div class="kpi-card">
@@ -294,9 +307,9 @@
                     </div>
                     <div class="kpi-card">
                         <i class='bx bx-wallet icon-bg'></i>
-                        <h4>Total Aset Kas (Simpanan)</h4>
+                        <h4>Total Dana Simpanan Anggota</h4>
                         <div class="value">Rp <span class="count-up" data-value="<?= $total_kas ?>">0</span></div>
-                        <div class="trend" style="color: #64748b; font-size: 0.8rem; font-weight: 500; display: flex; align-items: center; gap: 4px;"><i class='bx bx-coin-stack' style="color: #0284c7; font-size: 1rem;"></i> Akumulasi Simpanan Masuk</div>
+                        <div class="trend" style="color: #64748b; font-size: 0.8rem; font-weight: 500; display: flex; align-items: center; gap: 4px;"><i class='bx bx-coin-stack' style="color: #0284c7; font-size: 1rem;"></i> Kas Bersih Mutasi: Rp <?= number_format($cashflow_summary['saldo_bersih'] ?? 0, 0, ',', '.') ?></div>
                     </div>
                     <div class="kpi-card">
                         <i class='bx bx-credit-card icon-bg'></i>

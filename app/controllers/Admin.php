@@ -18,15 +18,23 @@ class Admin extends Controller {
         $this->model('AuditLog_model')->catat($_SESSION['user_id'], $aksi, $deskripsi);
     }
 
+    public function view($view, $data = []) {
+        if (!isset($data['pending_pinjaman'])) {
+            $data['pending_pinjaman'] = $this->model('Pinjaman_model')->countPending();
+        }
+        parent::view($view, $data);
+    }
+
     public function dashboard() {
         $data = [];
         $data['total_anggota'] = $this->model('User_model')->countAnggota();
-        
+
         $total_pokok = $this->model('User_model')->getTotalSaldoPokok();
         $total_simpanan_lain = $this->model('Simpanan_model')->getTotalSimpananAll();
         $data['total_kas'] = $total_pokok + $total_simpanan_lain;
-        
+
         $data['total_piutang'] = $this->model('Pinjaman_model')->getTotalPiutang();
+        $data['cashflow_summary'] = $this->model('Mutasi_model')->getCashflowSummary();
         $data['mutasi'] = $this->model('Mutasi_model')->getAllRecentWithUsers(5);
         
         // Jatuh tempo: pinjaman belum lunas yang sudah lewat tanggal jatuh tempo
@@ -96,10 +104,23 @@ class Admin extends Controller {
                 $this->redirect('admin/anggota');
             }
 
-            // 4. Simpan (dengan pengaman constraint UNIQUE di database)
+            // 4. Simpan anggota + catat mutasi simpanan pokok awal + notifikasi dalam 1 transaksi
+            $db = new Database;
             try {
+                $db->beginTransaction();
                 $userModel->tambahAnggotaAdmin($nik, $no_anggota, $nama, password_hash($pin_raw, PASSWORD_DEFAULT), $saldo_pokok);
+                $new_member = $userModel->getAnggotaByNik($nik);
+                if ($new_member) {
+                    if ($saldo_pokok > 0) {
+                        $this->model('Mutasi_model')->catatMutasi($new_member['id'], 'masuk', $saldo_pokok, 'Setor Simpanan Pokok Awal');
+                    }
+                    $pesan_welcome = "Selamat datang! Akun keanggotaan Koperasi Anda telah berhasil dibuat. Simpanan Pokok awal Anda tercatat sebesar Rp " . number_format($saldo_pokok, 0, ',', '.') . ".";
+                    $this->model('Notifikasi_model')->addNotifikasi($new_member['id'], $pesan_welcome);
+                    $this->auditLog('TAMBAH_ANGGOTA', 'Menambahkan anggota baru ' . $nama . ' (No. Anggota: ' . $no_anggota . ', Simpanan Pokok: Rp ' . number_format($saldo_pokok, 0, ',', '.') . ')');
+                }
+                $db->commit();
             } catch (PDOException $e) {
+                $db->rollBack();
                 if ($e->getCode() == 23000) {
                     $msg = $e->getMessage();
                     if (stripos($msg, 'no_anggota') !== false) {
@@ -110,18 +131,11 @@ class Admin extends Controller {
                         $_SESSION['error'] = 'Gagal menyimpan karena NIK <b>' . htmlspecialchars($nik) . '</b> sudah terdaftar.';
                     }
                 } else {
+                    error_log('Tambah anggota error: ' . $e->getMessage());
                     $_SESSION['error_title'] = 'Gagal Menyimpan';
                     $_SESSION['error'] = 'Terjadi kesalahan pada database. Silakan coba lagi.';
                 }
                 $this->redirect('admin/anggota');
-            }
-
-            // Ambil ID user yang baru dibuat untuk dikirimi notifikasi
-            $new_member = $userModel->getAnggotaByNik($nik);
-            if ($new_member) {
-                $pesan_welcome = "Selamat datang! Akun keanggotaan Koperasi Anda telah berhasil dibuat. Simpanan Pokok awal Anda tercatat sebesar Rp " . number_format($saldo_pokok, 0, ',', '.') . ".";
-                $this->model('Notifikasi_model')->addNotifikasi($new_member['id'], $pesan_welcome);
-                $this->auditLog('TAMBAH_ANGGOTA', 'Menambahkan anggota baru ' . $nama . ' (No. Anggota: ' . $no_anggota . ')');
             }
 
             $_SESSION['success'] = "Anggota baru berhasil ditambahkan dengan No. Anggota " . $no_anggota . ".";
@@ -175,8 +189,51 @@ class Admin extends Controller {
             }
             $this->redirect('admin/anggota');
         }
-        
-        $data['anggota'] = $this->model('User_model')->getAllAnggota();
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['hapus_anggota'])) {
+            if (!verify_csrf()) {
+                $_SESSION['error_title'] = 'Sesi Tidak Valid';
+                $_SESSION['error'] = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+                $this->redirect('admin/anggota');
+            }
+            $userModel = $this->model('User_model');
+            $id = intval($_POST['user_id'] ?? 0);
+            $targetUser = $userModel->getAnggotaById($id);
+            if (!$targetUser) {
+                $_SESSION['error_title'] = 'Anggota Tidak Ditemukan';
+                $_SESSION['error'] = 'Data anggota tidak ditemukan.';
+                $this->redirect('admin/anggota');
+            }
+            if ($this->model('Pinjaman_model')->hasActiveOrPendingByUserId($id)) {
+                $_SESSION['error_title'] = 'Tidak Dapat Menghapus Anggota';
+                $_SESSION['error'] = 'Anggota <b>' . htmlspecialchars($targetUser['nama']) . '</b> masih memiliki pinjaman aktif atau pengajuan pinjaman yang belum diselesaikan.';
+                $this->redirect('admin/anggota');
+            }
+
+            $saldoWajib = $this->model('Simpanan_model')->getSaldoByJenis($id, 'wajib');
+            $saldoSukarela = $this->model('Simpanan_model')->getSaldoByJenis($id, 'sukarela');
+            $totalSimpanan = floatval($targetUser['saldo_pokok']) + floatval($saldoWajib) + floatval($saldoSukarela);
+
+            $db = new Database;
+            try {
+                $db->beginTransaction();
+                $userModel->deleteAnggota($id);
+                $this->auditLog(
+                    'HAPUS_ANGGOTA',
+                    'Menutup & menghapus akun anggota ' . $targetUser['nama'] . ' (No. Anggota: ' . ($targetUser['no_anggota'] ?? '-') . ', Total Simpanan Akhir: Rp ' . number_format($totalSimpanan, 0, ',', '.') . ')'
+                );
+                $db->commit();
+                $_SESSION['success'] = 'Akun anggota ' . $targetUser['nama'] . ' berhasil ditutup dan dihapus dari sistem.';
+            } catch (Exception $e) {
+                $db->rollBack();
+                error_log('Hapus anggota error: ' . $e->getMessage());
+                $_SESSION['error_title'] = 'Gagal Menghapus';
+                $_SESSION['error'] = 'Terjadi kesalahan saat menghapus data anggota.';
+            }
+            $this->redirect('admin/anggota');
+        }
+
+        $data['anggota'] = $this->model('User_model')->getAllAnggotaWithRingkasan();
         $data['simpanan_pokok'] = $this->model('Pengaturan_model')->getSimpananPokok();
         
         $this->view('admin/anggota', $data);
@@ -222,10 +279,14 @@ class Admin extends Controller {
                         $db->beginTransaction();
                         $pinjaman = $this->model('Pinjaman_model')->getPinjamanById($pinjaman_id);
                         if ($pinjaman && $pinjaman['status'] === 'menunggu_persetujuan') {
-                            $this->model('Pinjaman_model')->updateStatus($pinjaman_id, 'ditolak');
+                            $alasan = trim(strip_tags((string)($_POST['alasan_tolak'] ?? '')));
+                            $this->model('Pinjaman_model')->updateStatus($pinjaman_id, 'ditolak', true);
                             $pesan = "Maaf, pengajuan pinjaman Anda sebesar Rp " . number_format($pinjaman['total_pinjaman'], 0, ',', '.') . " telah ditolak oleh Admin.";
+                            if ($alasan !== '') {
+                                $pesan .= " Alasan: " . $alasan;
+                            }
                             $this->model('Notifikasi_model')->addNotifikasi($pinjaman['user_id'], $pesan);
-                            $this->auditLog('REJECT_PINJAMAN', 'Menolak pinjaman ID #' . $pinjaman_id . ' (Rp ' . number_format($pinjaman['total_pinjaman'], 0, ',', '.') . ') untuk User ID ' . $pinjaman['user_id']);
+                            $this->auditLog('REJECT_PINJAMAN', 'Menolak pinjaman ID #' . $pinjaman_id . ' (Rp ' . number_format($pinjaman['total_pinjaman'], 0, ',', '.') . ') untuk User ID ' . $pinjaman['user_id'] . ($alasan !== '' ? ' | Alasan: ' . $alasan : ''));
                             $db->commit();
                             $data['success_msg'] = "Pinjaman berhasil ditolak dan notifikasi telah dikirim ke anggota.";
                         } else {
@@ -240,9 +301,11 @@ class Admin extends Controller {
                 }
             }
         }
-        
-        $data['pinjaman'] = $this->model('Pinjaman_model')->getAllWithUsers();
-        
+
+        $pinjamanModel = $this->model('Pinjaman_model');
+        $data['pinjaman'] = $pinjamanModel->getAllWithUsers();
+        $data['angsuran_map'] = $pinjamanModel->getAngsuranByPinjamanIds(array_column($data['pinjaman'], 'id'));
+
         $this->view('admin/pinjaman', $data);
     }
 
@@ -273,7 +336,7 @@ class Admin extends Controller {
 
     public function transaksi() {
         $data = [];
-        $data['anggota'] = $this->model('User_model')->getAllAnggota();
+        $data['anggota'] = $this->model('User_model')->getAllAnggotaWithRingkasan();
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!verify_csrf()) {
@@ -316,6 +379,14 @@ class Admin extends Controller {
                     $this->model('Mutasi_model')->catatMutasi($user_id, 'masuk', $nominal, "Setor Tunai Simpanan " . ucfirst($jenis_simpanan));
                     $this->auditLog('SETOR_SIMPANAN', 'Setor Simpanan ' . ucfirst($jenis_simpanan) . ' Rp ' . number_format($nominal,0,',','.') . ' untuk User ID ' . $user_id . ' (' . ($user['nama'] ?? '-') . ')');
                     $_SESSION['success'] = "Berhasil mencatat setoran Simpanan " . ucfirst($jenis_simpanan) . " sebesar Rp " . number_format($nominal, 0, ',', '.');
+                    $_SESSION['receipt'] = [
+                        'ref' => 'TRX-' . date('YmdHis'),
+                        'jenis' => 'Setor Simpanan ' . ucfirst($jenis_simpanan),
+                        'nama' => $user['nama'],
+                        'no_anggota' => $user['no_anggota'] ?? $user['nik'],
+                        'nominal' => $nominal,
+                        'waktu' => date('d/m/Y H:i:s') . ' WIB',
+                    ];
                 
                 } elseif ($jenis_transaksi == 'tarik') {
                     $saldo_sukarela = $this->model('Simpanan_model')->getSaldoByJenis($user_id, 'sukarela');
@@ -324,6 +395,14 @@ class Admin extends Controller {
                         $this->model('Mutasi_model')->catatMutasi($user_id, 'keluar', $nominal, "Tarik Tunai Simpanan Sukarela");
                         $this->auditLog('TARIK_TUNAI', 'Penarikan Tunai Sukarela Rp ' . number_format($nominal,0,',','.') . ' untuk User ID ' . $user_id . ' (' . ($user['nama'] ?? '-') . ')');
                         $_SESSION['success'] = "Berhasil memproses penarikan tunai sebesar Rp " . number_format($nominal, 0, ',', '.');
+                        $_SESSION['receipt'] = [
+                            'ref' => 'TRX-' . date('YmdHis'),
+                            'jenis' => 'Tarik Tunai Simpanan Sukarela',
+                            'nama' => $user['nama'],
+                            'no_anggota' => $user['no_anggota'] ?? $user['nik'],
+                            'nominal' => $nominal,
+                            'waktu' => date('d/m/Y H:i:s') . ' WIB',
+                        ];
                     } else {
                         throw new Exception("Saldo Simpanan Sukarela tidak mencukupi. (Saldo: Rp " . number_format($saldo_sukarela, 0, ',', '.') . ")");
                     }
@@ -332,8 +411,8 @@ class Admin extends Controller {
                     $pinjaman = $this->model('Pinjaman_model')->getLatestByUserId($user_id);
                     if ($pinjaman && $pinjaman['status'] == 'belum_lunas') {
                         $bayar = min($nominal, $pinjaman['sisa_pinjaman']); 
-                        $sisa = $pinjaman['sisa_pinjaman'] - $bayar;
-                        $status = $sisa == 0 ? 'lunas' : 'belum_lunas';
+                        $sisa = max(0, $pinjaman['sisa_pinjaman'] - $bayar);
+                        $status = $sisa <= 0 ? 'lunas' : 'belum_lunas';
                         
                         $this->model('Pinjaman_model')->bayarCicilan($pinjaman['id'], $sisa, $status);
                         $this->model('Pinjaman_model')->catatAngsuran($pinjaman['id'], $bayar);
@@ -344,6 +423,16 @@ class Admin extends Controller {
                             $this->model('Notifikasi_model')->addNotifikasi($user_id, 'Selamat! Pinjaman Anda (#' . $pinjaman['id'] . ') telah LUNAS. Terima kasih telah menjadi anggota aktif KASUR.');
                         }
                         $_SESSION['success'] = "Pembayaran pinjaman tunai sebesar Rp " . number_format($bayar, 0, ',', '.') . " berhasil dicatat. Status: <b>" . strtoupper($status) . "</b>";
+                        $_SESSION['receipt'] = [
+                            'ref' => 'TRX-' . date('YmdHis'),
+                            'jenis' => 'Setor Tunai Angsuran Pinjaman #' . $pinjaman['id'],
+                            'nama' => $user['nama'],
+                            'no_anggota' => $user['no_anggota'] ?? $user['nik'],
+                            'nominal' => $bayar,
+                            'sisa_tagihan' => $sisa,
+                            'status_pinjaman' => strtoupper($status),
+                            'waktu' => date('d/m/Y H:i:s') . ' WIB',
+                        ];
                     } else {
                         throw new Exception("Anggota ini tidak memiliki pinjaman aktif.");
                     }

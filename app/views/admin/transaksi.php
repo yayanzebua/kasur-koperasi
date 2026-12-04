@@ -35,7 +35,7 @@
                 <li><a href="<?= BASEURL ?>/admin/dashboard" class="nav-link" data-tooltip="Dashboard"><i class='bx bx-grid-alt'></i> <span class="nav-text">Dashboard</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/anggota" class="nav-link" data-tooltip="Data Anggota"><i class='bx bx-group'></i> <span class="nav-text">Data Anggota</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/transaksi" class="nav-link active" data-tooltip="Transaksi Kasir"><i class='bx bx-transfer'></i> <span class="nav-text">Transaksi Kasir</span></a></li>
-                <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i class='bx bx-money'></i> <span class="nav-text">Data Pinjaman</span></a></li>
+                <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i class='bx bx-money'></i> <span class="nav-text">Data Pinjaman<?php if (!empty($pending_pinjaman)): ?><span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700;"><?= (int)$pending_pinjaman ?></span><?php endif; ?></span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/laporan" class="nav-link" data-tooltip="Laporan Transaksi"><i class='bx bx-receipt'></i> <span class="nav-text">Laporan Transaksi</span></a></li>
                 <li><a href="<?= BASEURL ?>/profil/index" class="nav-link" data-tooltip="Profil Admin"><i class='bx bx-user-circle'></i> <span class="nav-text">Profil Admin</span></a></li>
             </ul>
@@ -84,6 +84,21 @@
                 <?php unset($_SESSION['error']); ?>
             <?php endif; ?>
 
+            <?php if (isset($_SESSION['receipt'])): $rc = $_SESSION['receipt']; unset($_SESSION['receipt']); ?>
+                <div id="receiptBanner" style="background: #ffffff; border: 1px solid #a7f3d0; border-left: 4px solid #10b981; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(16,185,129,0.08);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <div style="font-size:0.75rem; font-weight:700; color:#059669; text-transform:uppercase; letter-spacing:0.05em;">Bukti Transaksi Sah &middot; <?= htmlspecialchars($rc['ref']) ?></div>
+                            <div style="font-size:1.05rem; font-weight:700; color:#0f172a; margin-top:4px;"><?= htmlspecialchars($rc['jenis']) ?> &mdash; Rp <?= number_format($rc['nominal'], 0, ',', '.') ?></div>
+                            <div style="font-size:0.85rem; color:#475569; margin-top:2px;">Anggota: <b><?= htmlspecialchars($rc['nama']) ?></b> (<?= htmlspecialchars($rc['no_anggota']) ?>) &middot; <?= htmlspecialchars($rc['waktu']) ?></div>
+                        </div>
+                        <button type="button" onclick="printReceipt(<?= htmlspecialchars(json_encode($rc), ENT_QUOTES, 'UTF-8') ?>)" class="btn btn-outline" style="width:auto; padding:8px 16px; border-color:#10b981; color:#059669; font-weight:600;">
+                            <i class='bx bx-printer'></i> Cetak Struk
+                        </button>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <div class="transaction-card">
                 <form action="<?= BASEURL ?>/admin/transaksi" method="POST" class="transaction-form" id="formTransaksi">
                     <?= csrf_field() ?>
@@ -108,13 +123,25 @@
 
                     <div class="form-group">
                         <label for="user_id">Anggota (Nasabah)</label>
-                        <input list="anggota_list" id="anggota_input" placeholder="Cari NIK atau Nama..." required>
+                        <input list="anggota_list" id="anggota_input" placeholder="Cari NIK atau Nama..." required autocomplete="off">
                         <datalist id="anggota_list">
                             <?php foreach ($anggota as $a): ?>
-                                <option value="<?= htmlspecialchars($a['nik'] . ' - ' . $a['nama'], ENT_QUOTES, 'UTF-8') ?>" data-id="<?= (int)$a['id'] ?>"></option>
+                                <option value="<?= htmlspecialchars($a['nik'] . ' - ' . $a['nama'], ENT_QUOTES, 'UTF-8') ?>"
+                                    data-id="<?= (int)$a['id'] ?>"
+                                    data-wajib="<?= (float)($a['saldo_wajib'] ?? 0) ?>"
+                                    data-sukarela="<?= (float)($a['saldo_sukarela'] ?? 0) ?>"
+                                    data-pinjaman="<?= (float)($a['sisa_pinjaman'] ?? 0) ?>"></option>
                             <?php endforeach; ?>
                         </datalist>
                         <input type="hidden" name="user_id" id="user_id" required>
+                        <div id="memberInfoBox" style="display: none; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 0.85rem;">
+                            <div style="display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center;">
+                                <span>Simpanan Wajib: <b id="infoWajib" style="color:#059669;">Rp 0</b></span>
+                                <span>Simpanan Sukarela: <b id="infoSukarela" style="color:#7c3aed;">Rp 0</b></span>
+                                <span>Sisa Pinjaman: <b id="infoPinjaman" style="color:#dc2626;">Rp 0</b></span>
+                                <button type="button" id="btnQuickFill" style="display:none; background:#e0f2fe; color:#0284c7; border:1px solid #bae6fd; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;"></button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -197,22 +224,84 @@
                 opsiSimpanan.style.display = 'none';
                 selectSimpanan.required = false;
             }
+            updateQuickFillButton();
         }
+
+        let selectedMemberInfo = null;
+        function updateQuickFillButton() {
+            const btn = document.getElementById('btnQuickFill');
+            const jenis = document.getElementById('jenis_transaksi').value;
+            if (!btn || !selectedMemberInfo) return;
+            if (jenis === 'bayar_pinjaman' && selectedMemberInfo.pinjaman > 0) {
+                btn.style.display = 'inline-block';
+                btn.textContent = 'Isi Sisa Tagihan';
+                btn.dataset.amount = selectedMemberInfo.pinjaman;
+            } else if (jenis === 'tarik' && selectedMemberInfo.sukarela > 0) {
+                btn.style.display = 'inline-block';
+                btn.textContent = 'Tarik Semua Sukarela';
+                btn.dataset.amount = selectedMemberInfo.sukarela;
+            } else {
+                btn.style.display = 'none';
+            }
+        }
+
+        document.getElementById('btnQuickFill').addEventListener('click', function() {
+            const amt = parseInt(this.dataset.amount || '0', 10);
+            if (amt > 0) {
+                document.getElementById('nominal').value = formatRupiah(String(amt), 'Rp ');
+            }
+        });
 
         document.getElementById('anggota_input').addEventListener('input', function(e) {
             var input = e.target;
             var listId = input.getAttribute('list');
             var options = document.querySelectorAll('#' + listId + ' option');
             var hiddenInput = document.getElementById('user_id');
-            hiddenInput.value = ''; 
+            var infoBox = document.getElementById('memberInfoBox');
+            hiddenInput.value = '';
+            selectedMemberInfo = null;
+            infoBox.style.display = 'none';
 
             for (var i = 0; i < options.length; i++) {
                 if (options[i].value === input.value) {
                     hiddenInput.value = options[i].getAttribute('data-id');
+                    const wajib = parseFloat(options[i].getAttribute('data-wajib') || '0');
+                    const sukarela = parseFloat(options[i].getAttribute('data-sukarela') || '0');
+                    const pinjaman = parseFloat(options[i].getAttribute('data-pinjaman') || '0');
+                    selectedMemberInfo = { wajib, sukarela, pinjaman };
+                    document.getElementById('infoWajib').textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(wajib);
+                    document.getElementById('infoSukarela').textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(sukarela);
+                    document.getElementById('infoPinjaman').textContent = 'Rp ' + new Intl.NumberFormat('id-ID').format(pinjaman);
+                    infoBox.style.display = 'block';
+                    updateQuickFillButton();
                     break;
                 }
             }
         });
+
+        function printReceipt(rc) {
+            const w = window.open('', '_blank', 'width=420,height=600');
+            if (!w) return;
+            const nom = 'Rp ' + new Intl.NumberFormat('id-ID').format(rc.nominal || 0);
+            const extra = rc.sisa_tagihan !== undefined
+                ? `<tr><td>Sisa Pinjaman</td><td style="text-align:right;font-weight:700;">Rp ${new Intl.NumberFormat('id-ID').format(rc.sisa_tagihan)} (${escapeHtml(rc.status_pinjaman)})</td></tr>`
+                : '';
+            w.document.write(`<!DOCTYPE html><html><head><title>Struk ${escapeHtml(rc.ref)}</title>
+                <style>body{font-family:monospace;padding:20px;max-width:340px;margin:auto;color:#111;}h2{margin:0;text-align:center;}p{text-align:center;font-size:12px;margin:4px 0 12px;}table{width:100%;font-size:13px;border-collapse:collapse;}td{padding:6px 0;}hr{border:none;border-top:1px dashed #666;margin:10px 0;}@media print{button{display:none;}}</style></head><body>
+                <h2>KOPERASI KASUR</h2><p>Bukti Transaksi Kasir Resmi</p><hr>
+                <table>
+                    <tr><td>No. Ref</td><td style="text-align:right;">${escapeHtml(rc.ref)}</td></tr>
+                    <tr><td>Waktu</td><td style="text-align:right;">${escapeHtml(rc.waktu)}</td></tr>
+                    <tr><td>Anggota</td><td style="text-align:right;">${escapeHtml(rc.nama)}</td></tr>
+                    <tr><td>No. Anggota</td><td style="text-align:right;">${escapeHtml(rc.no_anggota)}</td></tr>
+                    <tr><td>Transaksi</td><td style="text-align:right;">${escapeHtml(rc.jenis)}</td></tr>
+                    <tr><td><b>Nominal</b></td><td style="text-align:right;font-size:15px;"><b>${nom}</b></td></tr>
+                    ${extra}
+                </table><hr><p>Terima kasih atas kepercayaan Anda.</p>
+                <button onclick="window.print()" style="width:100%;padding:10px;margin-top:10px;cursor:pointer;">Cetak / Simpan PDF</button>
+                </body></html>`);
+            w.document.close();
+        }
 
         document.getElementById('formTransaksi').addEventListener('submit', function(e) {
             e.preventDefault();

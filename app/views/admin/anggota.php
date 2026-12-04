@@ -123,6 +123,19 @@
             box-shadow: 0 3px 6px rgba(180, 83, 9, 0.18);
         }
 
+        .btn-action-soft.btn-action-delete {
+            background: #fef2f2;
+            color: #dc2626;
+            border-color: #fecaca;
+        }
+
+        .btn-action-soft.btn-action-delete:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+            border-color: #fca5a5;
+            box-shadow: 0 3px 6px rgba(220, 38, 38, 0.18);
+        }
+
         /* Tombol Detail */
         .btn-detail {
             display: inline-flex;
@@ -186,7 +199,7 @@
                 <li><a href="<?= BASEURL ?>/admin/transaksi" class="nav-link" data-tooltip="Transaksi Kasir"><i
                             class='bx bx-transfer'></i> <span class="nav-text">Transaksi Kasir</span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/pinjaman" class="nav-link" data-tooltip="Data Pinjaman"><i
-                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman</span></a></li>
+                            class='bx bx-money'></i> <span class="nav-text">Data Pinjaman<?php if (!empty($pending_pinjaman)): ?><span style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700;"><?= (int)$pending_pinjaman ?></span><?php endif; ?></span></a></li>
                 <li><a href="<?= BASEURL ?>/admin/laporan" class="nav-link" data-tooltip="Laporan Transaksi"><i
                             class='bx bx-receipt'></i> <span class="nav-text">Laporan Transaksi</span></a></li>
                 <li><a href="<?= BASEURL ?>/profil/index" class="nav-link" data-tooltip="Profil Admin"><i
@@ -332,11 +345,18 @@
                                     </td>
                                     <td style="text-align: center; white-space: nowrap;">
                                         <?php
+                                        $totalSimpananMember = (float)$a["saldo_pokok"] + (float)($a["saldo_wajib"] ?? 0) + (float)($a["saldo_sukarela"] ?? 0);
+                                        $hasLoan = in_array(($a["status_pinjaman"] ?? ''), ['belum_lunas', 'menunggu_persetujuan'], true);
                                         $detailData = htmlspecialchars(json_encode([
                                             "no_anggota" => $a["no_anggota"],
                                             "nik" => $a["nik"],
                                             "nama" => $a["nama"],
-                                            "saldo_pokok" => $a["saldo_pokok"],
+                                            "saldo_pokok" => (float)$a["saldo_pokok"],
+                                            "saldo_wajib" => (float)($a["saldo_wajib"] ?? 0),
+                                            "saldo_sukarela" => (float)($a["saldo_sukarela"] ?? 0),
+                                            "total_simpanan" => $totalSimpananMember,
+                                            "sisa_pinjaman" => (float)($a["sisa_pinjaman"] ?? 0),
+                                            "status_pinjaman" => $a["status_pinjaman"] ?? '-',
                                             "tanggal" => date("d F Y", strtotime($a["created_at"])),
                                             "initials" => $initials,
                                             "avatar_bg" => $avatar_bg,
@@ -361,6 +381,11 @@
                                                 onclick="confirmResetPin(<?= (int)$a['id'] ?>, <?= htmlspecialchars(json_encode($a['nama']), ENT_QUOTES, 'UTF-8') ?>)"
                                                 class="btn-action-soft btn-action-pin" title="Reset PIN ke 123456">
                                                 <i class='bx bx-key'></i>
+                                            </button>
+                                            <button type="button"
+                                                onclick="confirmDeleteAnggota(<?= (int)$a['id'] ?>, <?= htmlspecialchars(json_encode($a['nama']), ENT_QUOTES, 'UTF-8') ?>, <?= $hasLoan ? 'true' : 'false' ?>, <?= $totalSimpananMember ?>)"
+                                                class="btn-action-soft btn-action-delete" title="Tutup / Hapus Akun Anggota">
+                                                <i class='bx bx-trash'></i>
                                             </button>
                                         </div>
                                     </td>
@@ -488,6 +513,13 @@
         <?= csrf_field() ?>
         <input type="hidden" name="reset_pin" value="1">
         <input type="hidden" name="user_id" id="reset_user_id" value="">
+    </form>
+
+    <!-- Form Hapus Anggota (hidden) -->
+    <form id="formHapusAnggota" method="POST" style="display:none;">
+        <?= csrf_field() ?>
+        <input type="hidden" name="hapus_anggota" value="1">
+        <input type="hidden" name="user_id" id="hapus_user_id" value="">
     </form>
 
     <script src="<?= BASEURL ?>/assets/vendor/sweetalert2/dist/sweetalert2.all.min.js"></script>
@@ -816,6 +848,33 @@
             });
         }
 
+        function confirmDeleteAnggota(userId, nama, hasLoan, totalSimpanan) {
+            if (hasLoan) {
+                showGagalSimpan('Tidak Dapat Dihapus', 'Anggota <b>' + escapeHtml(nama) + '</b> masih memiliki pinjaman aktif atau pengajuan yang belum diselesaikan.');
+                return;
+            }
+            const fmtSimpanan = 'Rp ' + new Intl.NumberFormat('id-ID').format(totalSimpanan || 0);
+            Swal.fire({
+                title: '<span style="font-weight:700; color:#b91c1c;">Tutup Akun Anggota?</span>',
+                html: '<p style="color:#4b5563; font-size:0.9rem; line-height:1.5;">Akun <b>' + escapeHtml(nama) + '</b> akan dihapus permanen dari sistem.</p>' +
+                      '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:0.82rem;color:#991b1b;">' +
+                      'Total Simpanan Tercatat: <b>' + fmtSimpanan + '</b><br>Pastikan pengembalian dana simpanan anggota sudah diselesaikan secara tunai.' +
+                      '</div>',
+                icon: 'warning',
+                iconColor: '#dc2626',
+                showCancelButton: true,
+                confirmButtonText: '<span style="font-weight:600;color:#fff;">Ya, Hapus Akun</span>',
+                cancelButtonText: '<span style="color:#374151; font-weight:600;">Batal</span>',
+                customClass: { popup: 'swal-custom-popup', actions: 'swal-custom-actions', confirmButton: 'btn btn-danger', cancelButton: 'btn btn-outline' },
+                buttonsStyling: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('hapus_user_id').value = userId;
+                    document.getElementById('formHapusAnggota').submit();
+                }
+            });
+        }
+
         function copyToClipboard(text) {
             navigator.clipboard.writeText(text).then(() => {
                 Swal.fire({
@@ -873,21 +932,27 @@
                 <hr style="border:0; border-top: 2px dashed #f3f4f6; margin: 20px 0;">
 
                 <!-- Stats/Info Section -->
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div style="background: linear-gradient(135deg, rgba(91,192,190,0.08), rgba(91,192,190,0.01)); padding: 16px 15px; border: 1px solid rgba(91,192,190,0.2); border-radius: 12px; position: relative; overflow: hidden; box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);">
-                        <i class='bx bx-wallet' style="position: absolute; right: -15px; bottom: -15px; font-size: 5rem; opacity: 0.04; color: var(--primary-color);"></i>
-                        <div style="color:var(--primary-color); font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
-                            <i class='bx bx-money'></i> Saldo Pokok
-                        </div>
-                        <div style="font-weight:800; color:#111827; font-size:1.1rem; white-space: nowrap;">Rp ${new Intl.NumberFormat('id-ID').format(data.saldo_pokok)}</div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div style="background: linear-gradient(135deg, rgba(91,192,190,0.08), rgba(91,192,190,0.01)); padding: 14px; border: 1px solid rgba(91,192,190,0.2); border-radius: 12px;">
+                        <div style="color:var(--primary-color); font-size:0.7rem; font-weight:700; text-transform:uppercase; margin-bottom: 4px;">Simpanan Pokok</div>
+                        <div style="font-weight:800; color:#111827; font-size:1rem;">Rp ${new Intl.NumberFormat('id-ID').format(data.saldo_pokok)}</div>
                     </div>
-                    
-                    <div style="background: #f8fafc; padding: 16px 15px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);">
-                        <div style="color:#64748b; font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
-                            <i class='bx bx-calendar'></i> Terdaftar
-                        </div>
-                        <div style="font-weight:700; color:#334155; font-size:0.9rem; white-space: nowrap;">${escapeHtml(data.tanggal)}</div>
+                    <div style="background: #ecfdf5; padding: 14px; border: 1px solid #bbf7d0; border-radius: 12px;">
+                        <div style="color:#059669; font-size:0.7rem; font-weight:700; text-transform:uppercase; margin-bottom: 4px;">Simpanan Wajib</div>
+                        <div style="font-weight:800; color:#065f46; font-size:1rem;">Rp ${new Intl.NumberFormat('id-ID').format(data.saldo_wajib || 0)}</div>
                     </div>
+                    <div style="background: #faf5ff; padding: 14px; border: 1px solid #e9d5ff; border-radius: 12px;">
+                        <div style="color:#7e22ce; font-size:0.7rem; font-weight:700; text-transform:uppercase; margin-bottom: 4px;">Simpanan Sukarela</div>
+                        <div style="font-weight:800; color:#581c87; font-size:1rem;">Rp ${new Intl.NumberFormat('id-ID').format(data.saldo_sukarela || 0)}</div>
+                    </div>
+                    <div style="background: #fff1f2; padding: 14px; border: 1px solid #fecdd3; border-radius: 12px;">
+                        <div style="color:#be123c; font-size:0.7rem; font-weight:700; text-transform:uppercase; margin-bottom: 4px;">Sisa Pinjaman</div>
+                        <div style="font-weight:800; color:#881337; font-size:1rem;">Rp ${new Intl.NumberFormat('id-ID').format(data.sisa_pinjaman || 0)}</div>
+                    </div>
+                </div>
+                <div style="margin-top: 12px; display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:10px 14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.82rem;">
+                    <span style="color:#64748b;">Total Simpanan: <b style="color:#0f172a;">Rp ${new Intl.NumberFormat('id-ID').format(data.total_simpanan || 0)}</b></span>
+                    <span style="color:#64748b;">Terdaftar: <b style="color:#334155;">${escapeHtml(data.tanggal)}</b></span>
                 </div>
             </div>
         `,

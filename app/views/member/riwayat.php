@@ -51,6 +51,22 @@
             </div>
         </div>
 
+        <!-- Summary Rekening Anggota -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-bottom: 24px;">
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px;">
+                <div style="font-size: 0.75rem; font-weight: 600; color: #059669; text-transform: uppercase;">Total Simpanan / Masuk</div>
+                <div style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-top: 6px;">Rp <?= number_format($total_masuk ?? 0, 0, ',', '.') ?></div>
+            </div>
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px;">
+                <div style="font-size: 0.75rem; font-weight: 600; color: #dc2626; text-transform: uppercase;">Total Penarikan / Keluar</div>
+                <div style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-top: 6px;">Rp <?= number_format($total_keluar ?? 0, 0, ',', '.') ?></div>
+            </div>
+            <div style="background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%); border: 1px solid #99f6e4; border-radius: 12px; padding: 18px;">
+                <div style="font-size: 0.75rem; font-weight: 600; color: #0f766e; text-transform: uppercase;">Saldo Simpanan Saat Ini</div>
+                <div style="font-size: 1.35rem; font-weight: 800; color: #115e59; margin-top: 6px;">Rp <?= number_format($saldo_akhir ?? 0, 0, ',', '.') ?></div>
+            </div>
+        </div>
+
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
             <div style="padding: 20px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <h3 style="margin: 0; font-size: 1rem; color: #0f172a; font-weight: 600;">Daftar Mutasi</h3>
@@ -66,10 +82,11 @@
                             <th style="padding: 14px 24px; font-size: 0.75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;">Deskripsi Transaksi</th>
                             <th style="padding: 14px 24px; font-size: 0.75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;">Tipe Mutasi</th>
                             <th style="padding: 14px 24px; font-size: 0.75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; text-align: right; white-space: nowrap;">Nominal</th>
+                            <th style="padding: 14px 24px; font-size: 0.75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; text-align: center; white-space: nowrap;">Bukti</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach($mutasi as $m): ?>
+                        <?php foreach($mutasi as $m): $isPencairan = (stripos($m['keterangan'], 'pencairan pinjaman') !== false); ?>
                         <tr style="border-bottom: 1px solid #e2e8f0; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                             <td style="padding: 16px 24px; font-size: 0.875rem; color: #475569; white-space: nowrap;">
                                 <?= date('d M Y', strtotime($m['tanggal'])) ?>
@@ -85,20 +102,35 @@
                                 </div>
                             </td>
                             <td style="padding: 16px 24px; white-space: nowrap;">
-                                <?php if($m['tipe'] == 'masuk'): ?>
+                                <?php if($isPencairan): ?>
+                                    <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #eff6ff; color: #1d4ed8; border-radius: 6px; font-size: 0.75rem; font-weight: 600; border: 1px solid #bfdbfe;"><i class='bx bx-credit-card'></i> Pinjaman Cair</span>
+                                <?php elseif($m['tipe'] == 'masuk'): ?>
                                     <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #ecfdf5; color: #059669; border-radius: 6px; font-size: 0.75rem; font-weight: 600; border: 1px solid #a7f3d0;"><i class='bx bx-down-arrow-alt'></i> Masuk</span>
                                 <?php else: ?>
                                     <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #fef2f2; color: #dc2626; border-radius: 6px; font-size: 0.75rem; font-weight: 600; border: 1px solid #fecaca;"><i class='bx bx-up-arrow-alt'></i> Keluar</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="padding: 16px 24px; font-size: 0.875rem; font-weight: 600; text-align: right; color: <?= $m['tipe'] == 'masuk' ? '#059669' : '#dc2626' ?>; white-space: nowrap;">
-                                <?= $m['tipe'] == 'masuk' ? '+' : '-' ?> Rp <?= number_format($m['jumlah'], 0, ',', '.') ?>
+                            <td style="padding: 16px 24px; font-size: 0.875rem; font-weight: 600; text-align: right; color: <?= $isPencairan ? '#1d4ed8' : ($m['tipe'] == 'masuk' ? '#059669' : '#dc2626') ?>; white-space: nowrap;">
+                                <?= ($m['tipe'] == 'masuk' || $isPencairan) ? '+' : '-' ?> Rp <?= number_format($m['jumlah'], 0, ',', '.') ?>
+                            </td>
+                            <td style="padding: 16px 24px; text-align: center; white-space: nowrap;">
+                                <button type="button" onclick="showReceiptMember(<?= htmlspecialchars(json_encode([
+                                    'ref' => 'TRX-' . sprintf('%05d', $m['id']),
+                                    'waktu' => date('d/m/Y H:i:s', strtotime($m['tanggal'])) . ' WIB',
+                                    'nama' => $user['nama'],
+                                    'no_anggota' => $user['no_anggota'] ?? $user['nik'],
+                                    'keterangan' => $m['keterangan'],
+                                    'nominal' => (float)$m['jumlah'],
+                                    'tipe' => $isPencairan ? 'PINJAMAN CAIR' : strtoupper($m['tipe']),
+                                ]), ENT_QUOTES, 'UTF-8') ?>)" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                                    <i class='bx bx-receipt'></i> Struk
+                                </button>
                             </td>
                         </tr>
                         <?php endforeach; ?>
                         <?php if(empty($mutasi)): ?>
                         <tr>
-                            <td colspan="4" style="padding: 32px 24px; text-align: center; color: #64748b; font-size: 0.875rem;">
+                            <td colspan="5" style="padding: 32px 24px; text-align: center; color: #64748b; font-size: 0.875rem;">
                                 <i class='bx bx-info-circle' style="font-size: 1.5rem; margin-bottom: 8px; display: block; color: #cbd5e1;"></i>
                                 Belum ada data transaksi.
                             </td>
@@ -145,7 +177,7 @@
             <div style="font-size: 16px; font-weight: 700; color: #991B1B;">Rp <?= number_format($total_keluar ?? 0, 0, ',', '.') ?></div>
         </div>
         <div style="flex: 1; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 12px 15px; text-align: center;">
-            <div style="font-size: 10px; font-weight: 700; color: #1E3A8A; margin-bottom: 5px;">SALDO AKHIR</div>
+            <div style="font-size: 10px; font-weight: 700; color: #1E3A8A; margin-bottom: 5px;">SALDO SIMPANAN AKHIR</div>
             <div style="font-size: 16px; font-weight: 700; color: #1E3A8A;">Rp <?= number_format($saldo_akhir ?? 0, 0, ',', '.') ?></div>
         </div>
     </div>
@@ -161,18 +193,18 @@
             </tr>
         </thead>
         <tbody>
-            <?php $rno = 1; foreach($mutasi as $m): $isIn = ($m['tipe'] === 'masuk'); ?>
+            <?php $rno = 1; foreach($mutasi as $m): $isIn = ($m['tipe'] === 'masuk'); $isCair = (stripos($m['keterangan'], 'pencairan pinjaman') !== false); ?>
             <tr style="background: <?= $rno % 2 == 0 ? '#F9FAFB' : '#FFFFFF' ?>;">
                 <td style="padding: 7px 6px; border: 1px solid #D1D5DB; text-align: center;"><?= $rno++ ?></td>
                 <td style="padding: 7px 6px; border: 1px solid #D1D5DB;"><?= date('d/m/Y H:i', strtotime($m['tanggal'])) ?></td>
                 <td style="padding: 7px 6px; border: 1px solid #D1D5DB;"><?= htmlspecialchars($m['keterangan']) ?></td>
                 <td style="padding: 7px 6px; border: 1px solid #D1D5DB; text-align: center;">
-                    <span style="color: <?= $isIn ? '#065F46' : '#991B1B' ?>; font-weight: 700; background: <?= $isIn ? '#D1FAE5' : '#FEE2E2' ?>; padding: 2px 7px; border-radius: 8px;">
-                        <?= $isIn ? 'MASUK' : 'KELUAR' ?>
+                    <span style="color: <?= $isCair ? '#1E40AF' : ($isIn ? '#065F46' : '#991B1B') ?>; font-weight: 700; background: <?= $isCair ? '#DBEAFE' : ($isIn ? '#D1FAE5' : '#FEE2E2') ?>; padding: 2px 7px; border-radius: 8px;">
+                        <?= $isCair ? 'PINJAMAN' : ($isIn ? 'MASUK' : 'KELUAR') ?>
                     </span>
                 </td>
-                <td style="padding: 7px 6px; border: 1px solid #D1D5DB; text-align: right; font-weight: 700; color: <?= $isIn ? '#065F46' : '#991B1B' ?>;">
-                    <?= $isIn ? '+' : '-' ?> Rp <?= number_format($m['jumlah'], 0, ',', '.') ?>
+                <td style="padding: 7px 6px; border: 1px solid #D1D5DB; text-align: right; font-weight: 700; color: <?= $isCair ? '#1E40AF' : ($isIn ? '#065F46' : '#991B1B') ?>;">
+                    <?= ($isIn || $isCair) ? '+' : '-' ?> Rp <?= number_format($m['jumlah'], 0, ',', '.') ?>
                 </td>
             </tr>
             <?php endforeach; ?>
@@ -184,6 +216,27 @@
 <script src="<?= BASEURL ?>/assets/vendor/sweetalert2/dist/sweetalert2.all.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function showReceiptMember(rc) {
+    const nom = 'Rp ' + new Intl.NumberFormat('id-ID').format(rc.nominal || 0);
+    Swal.fire({
+        title: '<span style="font-size:1.1rem;color:#0f172a;">Bukti Mutasi Koperasi</span>',
+        html: `<div style="text-align:left;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:14px 16px;font-size:0.86rem;line-height:1.8;">
+            <div><b>No. Referensi:</b> ${escapeHtml(rc.ref)}</div>
+            <div><b>Waktu:</b> ${escapeHtml(rc.waktu)}</div>
+            <div><b>Anggota:</b> ${escapeHtml(rc.nama)} (${escapeHtml(rc.no_anggota)})</div>
+            <div><b>Keterangan:</b> ${escapeHtml(rc.keterangan)}</div>
+            <div><b>Jenis:</b> ${escapeHtml(rc.tipe)}</div>
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:1rem;"><b>Nominal:</b> <span style="color:#0f766e;font-weight:800;">${nom}</span></div>
+        </div>`,
+        confirmButtonColor: '#1A6B63',
+        confirmButtonText: 'Tutup'
+    });
+}
+
 // Download Rekening Koran PDF
 const btnRekeningKoran = document.getElementById('btnDownloadRekeningKoran');
 if (btnRekeningKoran) {

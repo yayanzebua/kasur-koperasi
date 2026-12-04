@@ -89,20 +89,41 @@ class Profil extends Controller {
                 $this->redirect('profil/index');
             }
             $nominal = (int)preg_replace('/[^0-9]/', '', $_POST['simpanan_pokok'] ?? '');
+            $bungaRaw = str_replace(',', '.', trim((string)($_POST['bunga_pinjaman_persen'] ?? '1.5')));
+            $bunga = is_numeric($bungaRaw) ? round((float)$bungaRaw, 2) : -1;
+            $maxPinjaman = (int)preg_replace('/[^0-9]/', '', $_POST['max_pinjaman'] ?? '25000000');
+
             if ($nominal < 10000 || $nominal > 100000000) {
                 $_SESSION['error_title'] = 'Nominal Tidak Valid';
                 $_SESSION['error'] = 'Simpanan Pokok harus antara <b>Rp 10.000</b> dan <b>Rp 100.000.000</b>.';
+            } elseif ($bunga < 0 || $bunga > 10) {
+                $_SESSION['error_title'] = 'Persentase Jasa Tidak Valid';
+                $_SESSION['error'] = 'Jasa/bunga pinjaman per bulan harus antara <b>0%</b> dan <b>10%</b>.';
+            } elseif ($maxPinjaman < 100000 || $maxPinjaman > 500000000) {
+                $_SESSION['error_title'] = 'Plafon Pinjaman Tidak Valid';
+                $_SESSION['error'] = 'Batas maksimal pinjaman harus antara <b>Rp 100.000</b> dan <b>Rp 500.000.000</b>.';
             } else {
-                $this->model('Pengaturan_model')->set('simpanan_pokok', $nominal, $user_id);
-                $this->model('AuditLog_model')->catat($user_id, 'UBAH_PENGATURAN', 'Mengubah Simpanan Pokok menjadi Rp ' . number_format($nominal, 0, ',', '.'));
-                $_SESSION['success'] = 'Simpanan Pokok berhasil diubah menjadi Rp ' . number_format($nominal, 0, ',', '.') . '. Berlaku untuk anggota baru.';
+                $pengaturanModel = $this->model('Pengaturan_model');
+                $pengaturanModel->set('simpanan_pokok', $nominal, $user_id);
+                $pengaturanModel->set('bunga_pinjaman_persen', $bunga, $user_id);
+                $pengaturanModel->set('max_pinjaman', $maxPinjaman, $user_id);
+                $this->model('AuditLog_model')->catat(
+                    $user_id,
+                    'UBAH_PENGATURAN',
+                    'Memperbarui aturan AD/ART: Simpanan Pokok Rp ' . number_format($nominal, 0, ',', '.') . ', Jasa Pinjaman ' . $bunga . '%/bln, Plafon Maks Rp ' . number_format($maxPinjaman, 0, ',', '.')
+                );
+                $_SESSION['success'] = 'Pengaturan koperasi berhasil disimpan dan langsung berlaku untuk transaksi baru.';
             }
             $this->redirect('profil/index');
         }
 
         $data['user'] = $currentUser;
         if ($role === 'admin') {
-            $data['pengaturan_pokok'] = $this->model('Pengaturan_model')->getDetail('simpanan_pokok');
+            $pengaturanModel = $this->model('Pengaturan_model');
+            $data['pengaturan_pokok'] = $pengaturanModel->getDetail('simpanan_pokok');
+            $data['pengaturan_bunga'] = $pengaturanModel->getBungaPinjamanPersen();
+            $data['pengaturan_max_pinjaman'] = $pengaturanModel->getMaxPinjaman();
+            $data['pending_pinjaman'] = $this->model('Pinjaman_model')->countPending();
         } else {
             $data['unread_notif'] = $this->model('Notifikasi_model')->countUnreadByUser($user_id);
         }

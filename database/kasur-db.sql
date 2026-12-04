@@ -111,7 +111,9 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 
 -- Seed awal pengaturan koperasi
 INSERT IGNORE INTO `pengaturan` (`kunci`, `nilai`, `keterangan`) VALUES
-('simpanan_pokok', '100000', 'Nominal Simpanan Pokok sesuai AD/ART');
+('simpanan_pokok', '100000', 'Nominal Simpanan Pokok sesuai AD/ART (Rp)'),
+('bunga_pinjaman_persen', '1.5', 'Jasa/bunga pinjaman flat per bulan (%)'),
+('max_pinjaman', '25000000', 'Batas maksimal pengajuan pinjaman (Rp)');
 
 -- Seed akun admin awal (Segera ubah password melalui menu Profil Admin setelah login pertama!)
 -- Default login Demo Admin: Username = kasuradmin2026 | Password = kasur2026

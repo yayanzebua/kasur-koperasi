@@ -73,6 +73,27 @@ class User_model {
         return $this->db->resultSet();
     }
 
+    public function getAllAnggotaWithRingkasan() {
+        $this->db->query('
+            SELECT u.id, u.no_anggota, u.nik, u.nama, u.saldo_pokok, u.created_at,
+                   COALESCE((SELECT SUM(s.jumlah) FROM simpanan s WHERE s.user_id = u.id AND s.jenis = "wajib"), 0) AS saldo_wajib,
+                   COALESCE((SELECT SUM(s.jumlah) FROM simpanan s WHERE s.user_id = u.id AND s.jenis = "sukarela"), 0) AS saldo_sukarela,
+                   COALESCE((SELECT SUM(p.sisa_pinjaman) FROM pinjaman p WHERE p.user_id = u.id AND p.status = "belum_lunas"), 0) AS sisa_pinjaman,
+                   (SELECT p.status FROM pinjaman p WHERE p.user_id = u.id ORDER BY p.id DESC LIMIT 1) AS status_pinjaman
+            FROM ' . $this->table . ' u
+            WHERE u.role = "anggota"
+            ORDER BY u.no_anggota ASC
+        ');
+        return $this->db->resultSet();
+    }
+
+    public function deleteAnggota($id): bool {
+        $this->db->query('DELETE FROM ' . $this->table . ' WHERE id = :id AND role = "anggota"');
+        $this->db->bind('id', (int)$id, PDO::PARAM_INT);
+        $this->db->execute();
+        return $this->db->rowCount() > 0;
+    }
+
     public function tambahAnggotaAdmin($nik, $no_anggota, $nama, $pin, $saldo_pokok) {
         $this->db->query('INSERT INTO ' . $this->table . ' (nik, no_anggota, nama, pin, saldo_pokok, role) VALUES (:nik, :no_anggota, :nama, :pin, :saldo_pokok, "anggota")');
         $this->db->bind('nik', $nik);
