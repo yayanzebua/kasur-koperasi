@@ -51,8 +51,9 @@ class User_model {
     }
 
     public function registerAnggota($nik, $nama, $pin) {
-        $this->db->query('INSERT INTO ' . $this->table . ' (nik, no_anggota, nama, pin, role) VALUES (:nik, :nik, :nama, :pin, "anggota")');
+        $this->db->query('INSERT INTO ' . $this->table . ' (nik, no_anggota, nama, pin, role) VALUES (:nik, :no_anggota, :nama, :pin, "anggota")');
         $this->db->bind('nik', $nik);
+        $this->db->bind('no_anggota', $nik);
         $this->db->bind('nama', $nama);
         $this->db->bind('pin', $pin);
         return $this->db->execute();
